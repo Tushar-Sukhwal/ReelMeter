@@ -46,7 +46,7 @@ public final class MainActivity extends Screen {
         Charts charts = new Charts(this);
         Insights insights = new Insights(this);
         int shown = 0;
-        for (Widget widget : Widget.values()) {
+        for (Widget widget : Widget.ordered(stats.prefs)) {
             if (!widget.visible(stats.prefs)) continue;
             shown++;
             switch (widget) {

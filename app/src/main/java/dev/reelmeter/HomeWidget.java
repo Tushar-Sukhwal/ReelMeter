@@ -14,6 +14,8 @@ import java.util.Locale;
 
 /** Launcher widgets only read persisted totals. They never start the accessibility service. */
 public class HomeWidget extends AppWidgetProvider {
+    public static final class Goal extends HomeWidget {}
+    public static final class Time extends HomeWidget {}
     public static final class Week extends HomeWidget {}
 
     static ComponentName provider(Context context, boolean week) {
@@ -23,6 +25,10 @@ public class HomeWidget extends AppWidgetProvider {
     static void refresh(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
+        for (Class<?> kind : new Class<?>[]{Goal.class,Time.class}) {
+            int[] ids=manager.getAppWidgetIds(new ComponentName(context,kind));
+            if (ids.length>0) manager.updateAppWidget(ids,alternate(context,kind));
+        }
         for (boolean week : new boolean[]{false,true}) {
             int[] ids = manager.getAppWidgetIds(provider(context,week));
             if (ids.length>0) manager.updateAppWidget(ids,content(context,week,LocalDate.now()));
@@ -30,7 +36,25 @@ public class HomeWidget extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        manager.updateAppWidget(ids,content(context,this instanceof Week,LocalDate.now()));
+        manager.updateAppWidget(ids,this instanceof Goal || this instanceof Time ?
+                alternate(context,getClass()) : content(context,this instanceof Week,LocalDate.now()));
+    }
+
+    static RemoteViews alternate(Context context,Class<?> kind) {
+        LocalDate today=LocalDate.now();
+        RemoteViews views=content(context,false,today);
+        Stats stats=new Stats(context);
+        Goals goals=new Goals(stats.prefs);
+        long count=stats.views(today), ms=stats.get(today,"time");
+        boolean goal=kind==Goal.class;
+        views.setInt(R.id.widget,"setBackgroundResource",goal ? R.drawable.goal_background : R.drawable.time_background);
+        views.setTextColor(R.id.count,goal ? 0xffffd595 : 0xffc7e6ff);
+        views.setTextViewText(R.id.range,goal ? "Daily goal" : "Screen time today");
+        views.setTextViewText(R.id.count,goal ? goals.goal(count,ms) : ms/60000+"m "+ms/1000%60+"s");
+        String progress=goals.minutes==0 && goals.count==0 ? "No limit set" :
+                Math.round(goals.progress(count,ms)*100)+"% of limit";
+        views.setTextViewText(R.id.elapsed,goal ? progress : count+" views");
+        return views;
     }
 
     static RemoteViews content(Context context, boolean week, LocalDate today) {

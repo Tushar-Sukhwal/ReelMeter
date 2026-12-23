@@ -37,6 +37,8 @@ public final class CounterActivity extends Screen {
         choose(look,"Size",Badge.SIZE,"Medium","Small","Large","Extra large");
         choose(look,"Background",Badge.COLOR,"Forest","Navy","Plum","Black");
         choose(look,"Opacity",Badge.ALPHA,"90%","60%","75%","100%");
+        choose(look,"Shape","shape","Pill","Rounded","Square");
+        toggle(look,"Daily progress ring","ring",false);
         LinearLayout limits = card();
         title(limits,"Gentle reminders");
         label(limits,"Set either or both limits. The badge turns orange at 80% and red at 100%. Daily goal shows the closer limit. Reminders never block Instagram.",14,MUTED,false);

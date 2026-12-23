@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.9](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.9)
+
+- Drag dashboard sections into your preferred order, or tap a handle to move one to the top. Try AMOLED black or Android 12+ system accents.
+- Customize the floating counter shape and progress ring. Add a daily goal or screen time widget to your launcher.
+- Save a weekly report as a PNG. Sharing it requires a separate action.
+- New backups require a password. Keep it safe, as there is no recovery. Older unencrypted backups can still be restored. CSV and PNG exports remain unencrypted.
+- Tested backup round trips, wrong passwords, damaged files, widget layouts and report rendering on simulated Android. The previews use sample data. Physical device and launcher checks are still pending.
+
 ## [1.8](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.8)
 
 - Open **Settings → Focus & wellbeing** to set weekday and weekend limits, schedule local focus hours and review your goal streak. Streaks use consecutive recorded days through yesterday under your current limits.

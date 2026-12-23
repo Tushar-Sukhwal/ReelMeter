@@ -36,6 +36,9 @@ final class Backup {
         OPTIONS.put("weekCount",99999);
         OPTIONS.put("weekMinutes",1440);
         OPTIONS.put("cooldown",120);
+        for (Widget w : Widget.values()) OPTIONS.put("rank"+w.name(),Widget.values().length-1);
+        for (String key : new String[]{"dynamic","black","ring"}) OPTIONS.put(key,-1);
+        OPTIONS.put("shape",2);
         OPTIONS.put(Badge.MODE,4);
         OPTIONS.put(Goals.COUNT,99999);
         OPTIONS.put(Goals.MINUTES,1440);

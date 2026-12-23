@@ -24,7 +24,7 @@ final class Badge {
     private boolean attached, dragging;
     private float downX, downY;
     private int startX, startY;
-    private int style, flags, width, height;
+    private int style, flags, width, height, lastPercent;
 
     // Drag coordinates are physical pixels from the left. Ordinary taps and long
     // presses stay with TextView, including its built-in performClick handler.
@@ -122,7 +122,26 @@ final class Badge {
         GradientDrawable pill = new GradientDrawable();
         pill.setColor(color);
         pill.setAlpha(new int[]{230,153,191,255}[prefs.getInt(ALPHA,0)]);
-        pill.setCornerRadius(36*label.getResources().getDisplayMetrics().density);
+        float density=label.getResources().getDisplayMetrics().density;
+        pill.setCornerRadius(new int[]{36,9,0}[prefs.getInt("shape",0)]*density);
+        if (prefs.getBoolean("ring",false)) {
+            int size=Math.round(20*density);
+            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(size,size,
+                    android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas=new android.graphics.Canvas(image);
+            android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            pen.setStyle(android.graphics.Paint.Style.STROKE);
+            pen.setStrokeWidth(2*density);
+            pen.setColor(0x55ffffff);
+            canvas.drawCircle(size/2f,size/2f,size/2f-2*density,pen);
+            pen.setColor(label.getCurrentTextColor());
+            canvas.drawArc(2*density,2*density,size-2*density,size-2*density,
+                    -90,360*(float)Math.min(1,progress),false,pen);
+            android.graphics.drawable.BitmapDrawable ring=new android.graphics.drawable.BitmapDrawable(label.getResources(),image);
+            ring.setBounds(0,0,size,size);
+            label.setCompoundDrawablePadding(Math.round(6*density));
+            label.setCompoundDrawables(ring,null,null,null);
+        } else label.setCompoundDrawables(null,null,null,null);
         label.setBackground(pill);
     }
 
@@ -134,7 +153,9 @@ final class Badge {
         int currentFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_SECURE |
                 (prefs.getBoolean(LOCK,false) ? WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE : 0);
-        if (attached && title.contentEquals(label.getText()) && stage == style && currentFlags == flags) return;
+        int percent=prefs.getBoolean("ring",false) ? (int)Math.min(100,100*progress) : 0;
+        if (attached && percent==lastPercent && title.contentEquals(label.getText()) && stage == style && currentFlags == flags) return;
+        lastPercent=percent;
         style = stage;
         layout.flags = flags = currentFlags;
         label.setText(title);

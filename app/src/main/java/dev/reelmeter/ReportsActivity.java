@@ -102,8 +102,52 @@ public final class ReportsActivity extends Screen {
         if (p.swipes()>0) line(insights,Math.round(100.0*p.quick()/p.swipes())+"% of swipes came within 3 seconds.");
         line(insights,"Lowest recorded day  ·  "+date(low)+"  ·  "+duration(selected.day(low).time));
         line(insights,"Highest recorded day  ·  "+date(high)+"  ·  "+duration(selected.day(high).time));
+        if (period==0) button(page,"Save or share week image",MINT,GREEN,() ->
+                new android.app.AlertDialog.Builder(this).setTitle("Save weekly image?")
+                        .setMessage("The image includes your dates, daily counts and weekly totals. Choose a private local folder. You can share it after saving.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w) -> {
+                            android.content.Intent save=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                                    .setType("image/png").addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                                    .putExtra(android.content.Intent.EXTRA_LOCAL_ONLY,true)
+                                    .putExtra(android.content.Intent.EXTRA_TITLE,"reel-meter-"+from+".png");
+                            try { startActivityForResult(save,53); }
+                            catch(android.content.ActivityNotFoundException e) { notice("File picker unavailable"); }
+                        }).show());
         comparison(from,end,t);
         sessions(p,t);
+    }
+
+    private void notice(String text) {
+        android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request!=53 || result!=RESULT_OK || data==null || data.getData()==null ||
+                !"content".equals(data.getData().getScheme())) return;
+        android.net.Uri uri=data.getData();
+        LocalDate first=start(), end=shift(1).isAfter(LocalDate.now()) ? LocalDate.now() : shift(1).minusDays(1);
+        History source=new History(stats.prefs.getAll()).slice(first,end);
+        if (source.all.days==0) return;
+        new Thread(() -> {
+            try (java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                if (out==null || !ReportImage.draw(this,first,end,source)
+                        .compress(android.graphics.Bitmap.CompressFormat.PNG,100,out)) throw new java.io.IOException();
+            } catch (java.io.IOException | RuntimeException e) {
+                runOnUiThread(() -> notice("Image could not be saved"));
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                new android.app.AlertDialog.Builder(this).setTitle("Image saved")
+                        .setNegativeButton("Done",null).setPositiveButton("Share…",(d,w) -> {
+                            android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND)
+                                    .setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(android.content.Intent.createChooser(send,"Share weekly report"));
+                        }).show();
+            });
+        }).start();
     }
 
     private void line(LinearLayout parent,String text) {

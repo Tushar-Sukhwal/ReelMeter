@@ -33,9 +33,11 @@ abstract class Screen extends Activity {
     ScrollView scroll;
     LocalDate today;
 
-    boolean dark;
+    boolean dark, black, dynamic;
 
     int foreground(int color) {
+        if (dynamic && color==GREEN && android.os.Build.VERSION.SDK_INT>=31)
+            return getColor(dark ? android.R.color.system_accent1_100 : android.R.color.system_accent1_800);
         if (!dark) return color;
         if (color == INK) return 0xffedf7ef;
         if (color == MUTED) return 0xffb6cec6;
@@ -45,6 +47,10 @@ abstract class Screen extends Activity {
     }
 
     int background(int color) {
+        if (dynamic && android.os.Build.VERSION.SDK_INT>=31) {
+            if (color==GREEN || color==INK) return getColor(android.R.color.system_accent1_800);
+            if (color==MINT) return getColor(dark ? android.R.color.system_accent1_900 : android.R.color.system_accent1_100);
+        }
         if (!dark) return color;
         if (color == WHITE) return 0xff192d29;
         if (color == SOFT) return 0xff253e38;
@@ -54,6 +60,9 @@ abstract class Screen extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         dark = getSharedPreferences("daily",MODE_PRIVATE).getBoolean("dark",false);
+        black=getSharedPreferences("daily",MODE_PRIVATE).getBoolean("black",false);
+        dynamic=getSharedPreferences("daily",MODE_PRIVATE).getBoolean("dynamic",false);
+        dark |= black;
         if (dark) setTheme(R.style.Dark);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -62,7 +71,7 @@ abstract class Screen extends Activity {
         scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         page = new LinearLayout(this);
-        page.setBackgroundColor(dark ? 0xff0d1918 : 0xfff5f5ef);
+        page.setBackgroundColor(black ? 0xff000000 : dark ? 0xff0d1918 : 0xfff5f5ef);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16),dp(10),dp(16),dp(36));
         scroll.addView(page);
@@ -71,7 +80,8 @@ abstract class Screen extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (dark != stats.prefs.getBoolean("dark",false)) {
+        if (black!=stats.prefs.getBoolean("black",false) || dynamic!=stats.prefs.getBoolean("dynamic",false)
+                || dark != (black || stats.prefs.getBoolean("dark",false))) {
             recreate();
             return;
         }
@@ -198,7 +208,7 @@ abstract class Screen extends Activity {
         toggle.setOnCheckedChangeListener((v,on) -> {
             MeterService.dashboardOpened();
             stats.prefs.edit().putBoolean(key,on).apply();
-            if ("dark".equals(key)) recreate();
+            if ("dark".equals(key) || "black".equals(key) || "dynamic".equals(key)) recreate();
         });
         parent.addView(toggle,FILL,WRAP);
     }

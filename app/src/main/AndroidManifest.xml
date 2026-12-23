@@ -29,6 +29,20 @@
         <activity android:name=".DiagnosticsActivity" android:exported="false"/>
         <activity android:name=".ReportsActivity" android:exported="false"/>
         <activity android:name=".WellbeingActivity" android:exported="false"/>
+        <receiver android:name=".HomeWidget$Goal" android:exported="false"
+            android:label="Reel Meter · Daily goal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget"/>
+        </receiver>
+        <receiver android:name=".HomeWidget$Time" android:exported="false"
+            android:label="Reel Meter · Screen time">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget"/>
+        </receiver>
         <service android:name=".MeterService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

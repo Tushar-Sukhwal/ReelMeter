@@ -403,4 +403,42 @@ public class DashboardTest {
         }
     }
 
+    @Test public void personalizeAndProtect() throws Exception {
+        try (var controller=Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity app=controller.get();
+            app.stats.add(app.today,150000,33,2,105000);
+            Widget.move(app.stats.prefs,Widget.SWIPES,Widget.TODAY);
+            app.refresh();
+            assertEquals(Widget.SWIPES,Widget.ordered(app.stats.prefs).get(0));
+            render(app,390,"personal");
+            preview(app.page,390,"customize",0,app.page.getChildAt(2).getBottom()+app.dp(12),2);
+            byte[] plain=Backup.create(app.stats.prefs.getAll());
+            char[] secret=java.util.UUID.randomUUID().toString().toCharArray();
+            byte[] encrypted=ProtectedFile.seal(plain,secret);
+            assertTrue(ProtectedFile.encrypted(encrypted));
+            assertEquals(1,ProtectedFile.open(encrypted,secret).days);
+            assertThrows(java.security.GeneralSecurityException.class,() -> ProtectedFile.open(encrypted,new char[]{'x'}));
+            encrypted[encrypted.length-1]^=1;
+            assertThrows(java.security.GeneralSecurityException.class,() -> ProtectedFile.open(encrypted,secret));
+            assertEquals(1,Backup.read(new java.io.ByteArrayInputStream(plain)).days);
+            app.page.removeAllViews();
+            for (Class<?> kind : new Class<?>[]{HomeWidget.Goal.class,HomeWidget.Time.class}) {
+                View widget=HomeWidget.alternate(app,kind).apply(app,app.page);
+                app.page.addView(widget,app.dp(220),app.dp(110));
+            }
+            render(app,390,"alternates");
+        }
+        try (var controller=Robolectric.buildActivity(ReportsActivity.class).setup()) {
+            ReportsActivity app=controller.get();
+            for(int i=0;i<7;i++) app.stats.add(app.today.minusDays(i),200000+i*50000,10+i*7,3,50000);
+            app.refresh();
+            Bitmap image=ReportImage.draw(app,app.today.minusDays(6),app.today,app.history);
+            File file=new File("build/test-previews/week.png");
+            file.getParentFile().mkdirs();
+            try (FileOutputStream stream=new FileOutputStream(file)) {
+                assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+        }
+    }
+
 }

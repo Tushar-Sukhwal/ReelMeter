@@ -26,7 +26,7 @@ All summaries run on-device. Verified with synthetic Android activity.
   <img src="docs/v1.7/report.png" width="30%" alt="report with sample data"/>
 </p>
 
-## What's new in 1.8
+## Focus and wellbeing
 
 - Open **Settings → Focus & wellbeing** to set weekday and weekend limits, schedule local focus hours and review your goal streak. Streaks use consecutive recorded days through yesterday under your current limits.
 - Try a suggested daily time 10% below your average on active days in the previous two weeks. Applying it is optional.
@@ -36,6 +36,20 @@ Tested with simulated Android activity. Check reminder timing on your device.
 
 <p>
   <img src="docs/v1.8/wellbeing.png" width="30%" alt="wellbeing with sample data"/>
+</p>
+
+## What's new in 1.9
+
+- Drag dashboard sections into your preferred order, or tap a handle to move one to the top. Try AMOLED black or Android 12+ system accents.
+- Customize the floating counter shape and progress ring. Add a daily goal or screen time widget to your launcher.
+- Save a weekly report as a PNG. Sharing it requires a separate action.
+- New backups require a password. Keep it safe, as there is no recovery. Older unencrypted backups can still be restored. CSV and PNG exports remain unencrypted.
+- Tested backup round trips, wrong passwords, damaged files, widget layouts and report rendering on simulated Android. The previews use sample data. Physical device and launcher checks are still pending.
+
+<p>
+  <img src="docs/v1.9/customize.png" width="30%" alt="customize with sample data"/>
+  <img src="docs/v1.9/week.png" width="30%" alt="week with sample data"/>
+  <img src="docs/v1.9/alternates.png" width="30%" alt="alternates with sample data"/>
 </p>
 
 ## Try it
@@ -50,7 +64,7 @@ Open Instagram and watch three full-screen Reels for about five seconds each. Re
 - Add Today and 7 days widgets from **Settings → Android home screen** or your launcher's widget picker. Widgets show saved totals to anyone who can see the home screen. Tap a widget to open Reel Meter.
 - In **Settings → Your data**, save a local .rmb backup of history, display preferences and limits. Restore checks the file and asks before replacing those records. Your battery log, logging choice and tracking pause state remain unchanged.
 
-Install directly over an earlier signed release. Backups and CSVs are unencrypted. Choose a private local folder and keep these files out of synced storage. Tested with simulated Android events, widgets and files. Live Instagram and device-specific launcher behaviour remain unverified.
+Install directly over an earlier signed release. New backups are password protected. Backups made before 1.9, CSVs and report images are unencrypted. Choose a private local folder and keep these files out of synced storage. Tested with simulated Android events, widgets and files. Live Instagram and device-specific launcher behaviour remain unverified.
 
 <p>
   <img src="docs/v1.5/range-top.png" width="30%" alt="range-top with sample data"/>
@@ -106,7 +120,7 @@ Tap the download icon on Home or choose **Settings → Your data → Export view
 
 This file reveals dates and viewing habits. It contains no battery measurements, Instagram content or account identifiers. It never uploads automatically from Reel Meter. Synced folders may send your copy elsewhere. Deleting history inside the app does not remove exported copies.
 
-The custom range CSV adds 24 local hourly counts, 24 hourly durations in milliseconds, swipe count, quick skips and total milliseconds before swipes. A standard CSV cannot be used for restore. The backup uses a versioned binary format with a corruption check. Restore replaces history and preferences instead of merging. Save your current backup before restoring an older one.
+The custom range CSV adds 24 local hourly counts, 24 hourly durations in milliseconds, swipe count, quick skips and total milliseconds before swipes. A standard CSV cannot be used for restore. The backup uses a versioned binary format. From 1.9, new backups use AES-256-GCM and a key derived from your password using PBKDF2-HMAC-SHA256 with a random salt and 600,000 iterations. Save your password securely. The app does not store it. Restore replaces history and preferences instead of merging. Save your current backup before restoring an older one.
 
 ## What is measured
 
@@ -132,7 +146,7 @@ The log cannot isolate the app’s energy use. It omits wall-clock timestamps, d
 
 ## Data and build
 
-App-private SharedPreferences hold hourly and swipe summaries and each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV exports and manual backups write user files outside app-private storage. Home screen widgets display your saved totals if you add them. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
+App-private SharedPreferences hold hourly and swipe summaries and each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV exports, report images and manual backups write user files outside app-private storage. Home screen widgets display your saved totals if you add them. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
 
 Use JDK 17 or 21 and an Android SDK with platform 35 and build tools 35.0.0. Set ANDROID_HOME or configure the SDK in Android Studio. Gradle downloads build tools and plugins on first build. The app itself works offline.
 

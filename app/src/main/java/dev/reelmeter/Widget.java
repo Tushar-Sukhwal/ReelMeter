@@ -10,6 +10,22 @@ enum Widget {
 
     final String label;
     Widget(String label) { this.label = label; }
+    static java.util.List<Widget> ordered(SharedPreferences prefs) {
+        java.util.List<Widget> result=new java.util.ArrayList<>(java.util.Arrays.asList(values()));
+        result.sort(java.util.Comparator.comparingInt(w -> prefs.getInt("rank"+w.name(),w.ordinal())));
+        return result;
+    }
+
+    static void move(SharedPreferences prefs,Widget source,Widget target) {
+        java.util.List<Widget> items=ordered(prefs);
+        int index=items.indexOf(target);
+        items.remove(source);
+        items.add(index,source);
+        SharedPreferences.Editor e=prefs.edit();
+        for (int i=0;i<items.size();i++) e.putInt("rank"+items.get(i).name(),i);
+        e.apply();
+    }
+
     String key() { return "show_" + name(); }
     boolean visible(SharedPreferences prefs) { return prefs.getBoolean(key(),true); }
 }

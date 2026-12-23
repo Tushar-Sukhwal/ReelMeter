@@ -15,10 +15,15 @@ public final class SettingsActivity extends Screen {
             files.handle(request,data.getData());
     }
 
-    private void pin(boolean week) {
+    private void move(Widget source,Widget target) {
+        Widget.move(stats.prefs,source,target);
+        refresh();
+    }
+
+    private void pin(android.content.ComponentName widget) {
         android.appwidget.AppWidgetManager manager = getSystemService(android.appwidget.AppWidgetManager.class);
         if (manager.isRequestPinAppWidgetSupported() &&
-                manager.requestPinAppWidget(HomeWidget.provider(this,week),null,null)) return;
+                manager.requestPinAppWidget(widget,null,null)) return;
         android.widget.Toast.makeText(this,"Hold the home screen, then choose Widgets and Reel Meter.",
                 android.widget.Toast.LENGTH_LONG).show();
     }
@@ -30,6 +35,8 @@ public final class SettingsActivity extends Screen {
 
         LinearLayout appearance = card();
         toggle(appearance,"Dark mode","dark",false);
+        toggle(appearance,"AMOLED black (forces dark)","black",false);
+        if (android.os.Build.VERSION.SDK_INT>=31) toggle(appearance,"Material You accents","dynamic",false);
         button(appearance,"Floating counter & limits",GREEN,WHITE,() ->
                 startActivity(new Intent(this,CounterActivity.class)));
 
@@ -40,7 +47,29 @@ public final class SettingsActivity extends Screen {
         LinearLayout widgets = card();
         title(widgets,"Dashboard widgets");
         label(widgets,"Choose what appears on Home. Hiding a widget keeps its history.",14,MUTED,false);
-        for (Widget widget : Widget.values()) toggle(widgets,widget.label,widget.key(),true);
+        label(widgets,"Hold a handle and drag to reorder, or tap it to move a card to the top.",14,MUTED,false);
+        for (Widget widget : Widget.ordered(stats.prefs)) {
+            LinearLayout row=box(widgets,true,0,0);
+            android.widget.TextView handle=label(row,"☰",21,GREEN,true);
+            handle.setGravity(android.view.Gravity.CENTER);
+            handle.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
+            handle.setContentDescription("Move "+widget.label+" to top");
+            action(handle,0,12,() -> move(widget,Widget.ordered(stats.prefs).get(0)));
+            handle.setOnLongClickListener(v -> v.startDragAndDrop(
+                    android.content.ClipData.newPlainText("widget",widget.name()),
+                    new android.view.View.DragShadowBuilder(v),widget,0));
+            row.setOnDragListener((v,event) -> {
+                if (!(event.getLocalState() instanceof Widget source)) return false;
+                switch(event.getAction()) {
+                    case android.view.DragEvent.ACTION_DRAG_ENTERED: v.setBackground(shape(MINT,12)); break;
+                    case android.view.DragEvent.ACTION_DRAG_EXITED:
+                    case android.view.DragEvent.ACTION_DRAG_ENDED: v.setBackground(null); break;
+                    case android.view.DragEvent.ACTION_DROP: v.post(() -> move(source,widget)); break;
+                }
+                return true;
+            });
+            toggle(box(row,false,0,0),widget.label,widget.key(),true);
+        }
         button(widgets,"Show all widgets",MINT,GREEN,() -> {
             SharedPreferences.Editor edit = stats.prefs.edit();
             for (Widget widget : Widget.values()) edit.remove(widget.key());
@@ -51,9 +80,11 @@ public final class SettingsActivity extends Screen {
         LinearLayout launcher = card();
         title(launcher,"Android home screen");
         label(launcher,"Widgets show saved totals to anyone who can see your home screen. Tap a widget to open Reel Meter.",14,MUTED,false);
-        button(launcher,"Add Today widget",MINT,GREEN,() -> pin(false));
-        button(launcher,"Add 7 days widget",MINT,GREEN,() -> pin(true));
+        button(launcher,"Add Today widget",MINT,GREEN,() -> pin(HomeWidget.provider(this,false)));
+        button(launcher,"Add 7 days widget",MINT,GREEN,() -> pin(HomeWidget.provider(this,true)));
 
+        button(launcher,"Add Daily goal widget",MINT,GREEN,() -> pin(new android.content.ComponentName(this,HomeWidget.Goal.class)));
+        button(launcher,"Add Screen time widget",MINT,GREEN,() -> pin(new android.content.ComponentName(this,HomeWidget.Time.class)));
         LinearLayout options = card();
         title(options,"While using Instagram");
 
