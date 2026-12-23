@@ -157,7 +157,12 @@ final class History {
                 Patterns data = patterns.get(date);
                 if (data == null) {
                     for (int i=0;i<51;i++) out.append(',');
-                } else out.append(',').append(data.encode());
+                } else {
+                    String encoded = data.encode();
+                    int end = 0;
+                    for (int i=0; i<51; i++) end = encoded.indexOf(',',end)+1;
+                    out.append(',').append(encoded,0,end-1);
+                }
             }
             out.append("\r\n");
         });

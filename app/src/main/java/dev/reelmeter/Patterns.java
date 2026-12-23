@@ -9,8 +9,13 @@ final class Patterns {
     static final String KEY = "patterns";
     static final int QUICK_MS = 3000;
     private static final int SWIPES = 48, QUICK = 49, WAIT = 50;
-    private final long[] bins = new long[51];
+    private final long[] bins = new long[55];
 
+    void completed(long duration) {
+        int bucket = duration < 60000 ? 0 : duration < 300000 ? 1 : duration < 900000 ? 2 : 3;
+        bins[51+bucket]++;
+    }
+    long sessions(int bucket) { return bins[51+bucket]; }
     long views(int hour) { return bins[hour]; }
     long time(int hour) { return bins[24+hour]; }
     long swipes() { return bins[SWIPES]; }
@@ -52,7 +57,7 @@ final class Patterns {
         Patterns p = new Patterns();
         if (data == null) return p;
         String[] parts = data.split(",",-1);
-        if (parts.length != p.bins.length) throw new IllegalArgumentException("Invalid daily bins");
+        if (parts.length != 51 && parts.length != p.bins.length) throw new IllegalArgumentException("Invalid daily bins");
         for (int i=0; i<parts.length; i++) {
             long v = Long.parseLong(parts[i]);
             if (v < 0 || v > 1_000_000_000L) throw new IllegalArgumentException("Invalid total");

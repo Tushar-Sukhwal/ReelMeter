@@ -364,4 +364,26 @@ public class DashboardTest {
         }
     }
 
+    @Test public void calendarReports() throws Exception {
+        try (var controller=Robolectric.buildActivity(ReportsActivity.class).setup()) {
+            ReportsActivity app=controller.get();
+            for(int n=0;n<80;n++) {
+                Patterns p=new Patterns();
+                p.observe(23*3600000+30000,15000,true,1800);
+                p.observe(17*3600000+30000,8500,true,8500);
+                p.completed(n%2==0 ? 50000 : 250000);
+                p.completed(600000);
+                app.stats.save(app.today.minusDays(n),800000+n*10000L,70+n,2,600000,p);
+            }
+            app.refresh();
+            find(app.page,"Month").performClick();
+            render(app,390,"report");
+            find(app.page,"Year").performClick();
+            assertNotNull(find(app.page,"Session lengths"));
+            find(app.page,"Previous period").performClick();
+            assertNotNull(find(app.page,"Next period"));
+            assertEquals(1,app.history.details(app.today).sessions(2));
+        }
+    }
+
 }

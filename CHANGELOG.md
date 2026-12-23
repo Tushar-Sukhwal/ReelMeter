@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.7](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.7)
+
+- Open **Reports & insights** in Settings or scroll to the bottom of Home. Browse calendar weeks, months and years and jump to any date.
+- Compare weekend and weekday averages, busiest hours, late-night use (10 pm to 6 am), quick skips and the highest and lowest recorded days.
+- See estimated time saved against the previous period's average per active day. Missing days are excluded. Grouped session lengths start with sessions completed in this version.
+
+All summaries run on-device. Verified with synthetic Android activity.
+
 ## [1.6](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.6)
 
 - Open **Settings → Diagnostics & corrections** to check service status, app CPU time, scroll events and viewer scans. Choose a recorded date to adjust its count or restore the detected value. Corrections leave raw timing and hourly data intact.

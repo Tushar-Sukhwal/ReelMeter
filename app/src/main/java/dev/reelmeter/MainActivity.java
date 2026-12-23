@@ -68,6 +68,8 @@ public final class MainActivity extends Screen {
             title(empty,"All widgets are hidden");
             label(empty,"Choose widgets in Settings to see your history.",15,MUTED,false);
         }
+        button(page,"Weekly, monthly & annual reports",GREEN,WHITE,() ->
+                startActivity(new Intent(this,ReportsActivity.class)));
         button(page,"Customize dashboard",MINT,GREEN,this::openSettings);
     }
 

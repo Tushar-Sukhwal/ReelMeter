@@ -7,6 +7,11 @@ final class Batch implements Counter.Sink {
     private LocalDate day;
     private final Patterns patterns = new Patterns();
 
+    @Override public void completed(LocalDate date,long duration) {
+        if (day==null) day=date;
+        patterns.completed(duration);
+    }
+
     @Override public void movement(int millisOfDay, long elapsed, boolean fresh, long dwell) {
         patterns.observe(millisOfDay,elapsed,fresh,dwell);
     }

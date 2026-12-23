@@ -8,6 +8,7 @@ import java.util.Set;
 final class Counter {
     interface Sink {
         void add(LocalDate day, long millis, int views, int sessions, long streak);
+        default void completed(LocalDate date,long duration) {}
         default void movement(int millisOfDay, long elapsed, boolean fresh, long dwell) {}
         default void save(LocalDate day, long millis, int views, int sessions, long streak, Patterns patterns) {
             add(day,millis,views,sessions,streak);
@@ -31,6 +32,7 @@ final class Counter {
     int sessionViews() { return seen.size(); }
 
     void stop() {
+        if (day != null) sink.completed(day,streak);
         day = null;
         seen.clear();
         indexed = suspended = false;

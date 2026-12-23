@@ -2,7 +2,7 @@
 
 Personal Android 8.0+ app for estimating Instagram Reels use. It starts collecting after you enable the service. It cannot recover earlier activity.
 
-## What's new in 1.6
+## Diagnostics and corrections
 
 - Open **Settings → Diagnostics & corrections** to check service status, app CPU time, scroll events and viewer scans. Choose a recorded date to adjust its count or restore the detected value. Corrections leave raw timing and hourly data intact.
 - Quick direction reversals are handled separately from duplicate swipe events. Recognized comment and share panels suspend timing and retain the current position. Horizontal lists are ignored.
@@ -14,13 +14,25 @@ Tested on simulated events and local sample data. Device-specific accuracy and b
   <img src="docs/v1.6/diagnostics.png" width="30%" alt="diagnostics with sample data"/>
 </p>
 
+## What's new in 1.7
+
+- Open **Reports & insights** in Settings or scroll to the bottom of Home. Browse calendar weeks, months and years and jump to any date.
+- Compare weekend and weekday averages, busiest hours, late-night use (10 pm to 6 am), quick skips and the highest and lowest recorded days.
+- See estimated time saved against the previous period's average per active day. Missing days are excluded. Grouped session lengths start with sessions completed in this version.
+
+All summaries run on-device. Verified with synthetic Android activity.
+
+<p>
+  <img src="docs/v1.7/report.png" width="30%" alt="report with sample data"/>
+</p>
+
 ## Try it
 
 Install the [latest signed APK](https://github.com/Tushar-Sukhwal/ReelMeter/releases/latest) on your phone. See the [changelog](CHANGELOG.md) for upgrade notes. Open Reel Meter, choose **Open Accessibility settings**, select **Reel Meter** and enable it. Android grants broad screen-reading access to accessibility services. Only enable this if you are comfortable with that access. Disable it in the same settings to revoke access.
 
 Open Instagram and watch three full-screen Reels for about five seconds each. Return to the dashboard. Expect roughly three views, 15 seconds, and one session. Tap a bar to inspect a day. Check that time stops when you lock the screen or switch apps, and that browsing the home feed does not add views. Pause and erase can be tested separately. Erase also pauses collection.
 
-## What's new in 1.5
+## Widgets and local files
 
 - Tap the calendar icon to pick an inclusive date range. Compare daily totals, hourly activity and swipe habits. Export the selected days with hourly and swipe columns. Missing historical detail stays blank.
 - Add Today and 7 days widgets from **Settings → Android home screen** or your launcher's widget picker. Widgets show saved totals to anyone who can see the home screen. Tap a widget to open Reel Meter.

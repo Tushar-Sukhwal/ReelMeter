@@ -33,6 +33,8 @@ public final class SettingsActivity extends Screen {
         button(appearance,"Floating counter & limits",GREEN,WHITE,() ->
                 startActivity(new Intent(this,CounterActivity.class)));
 
+        button(appearance,"Reports & insights",MINT,GREEN,() ->
+                startActivity(new Intent(this,ReportsActivity.class)));
         LinearLayout widgets = card();
         title(widgets,"Dashboard widgets");
         label(widgets,"Choose what appears on Home. Hiding a widget keeps its history.",14,MUTED,false);
