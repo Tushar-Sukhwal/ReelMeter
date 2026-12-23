@@ -33,6 +33,8 @@ public final class SettingsActivity extends Screen {
         button(appearance,"Floating counter & limits",GREEN,WHITE,() ->
                 startActivity(new Intent(this,CounterActivity.class)));
 
+        button(appearance,"Focus & wellbeing",MINT,GREEN,() ->
+                startActivity(new Intent(this,WellbeingActivity.class)));
         button(appearance,"Reports & insights",MINT,GREEN,() ->
                 startActivity(new Intent(this,ReportsActivity.class)));
         LinearLayout widgets = card();

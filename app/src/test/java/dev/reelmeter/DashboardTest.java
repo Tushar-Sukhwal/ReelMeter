@@ -386,4 +386,21 @@ public class DashboardTest {
         }
     }
 
+    @Test public void wellbeingRules() throws Exception {
+        try (var controller=Robolectric.buildActivity(WellbeingActivity.class).setup()) {
+            WellbeingActivity app=controller.get();
+            for (int i=1;i<=8;i++) app.stats.add(app.today.minusDays(i),900000,45,2,600000);
+            app.stats.prefs.edit().putBoolean("weekend",true).putInt(Goals.COUNT,80)
+                    .putInt("weekCount",60).putBoolean("focus",true).apply();
+            app.refresh();
+            assertEquals(60,new Goals(app.stats.prefs,LocalDate.of(2026,12,26)).count);
+            assertEquals(80,new Goals(app.stats.prefs,LocalDate.of(2026,12,25)).count);
+            assertTrue(Goals.focus(23*60,1320,420));
+            assertTrue(Goals.focus(10,1320,420));
+            assertFalse(Goals.focus(420,1320,420));
+            assertEquals(8,app.streak());
+            render(app,390,"wellbeing");
+        }
+    }
+
 }

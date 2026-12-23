@@ -34,6 +34,9 @@ public final class MeterService extends AccessibilityService {
     private Counter counter;
     private Batch batch;
     private Badge badge;
+    private BreakPrompt prompt;
+    private boolean asked, focused;
+    private long timerAt, cooldownUntil;
     private long lastBreak;
     private Goals goals;
     private BatteryLog battery;
@@ -56,6 +59,7 @@ public final class MeterService extends AccessibilityService {
         counter = new Counter(batch);
         badge = new Badge(this,stats.prefs);
         battery = new BatteryLog(this);
+        prompt = new BreakPrompt(this);
         registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF));
         connected = this;
     }
@@ -113,6 +117,12 @@ public final class MeterService extends AccessibilityService {
         }
         LocalDate day = LocalDate.now();
         if (logging && event != null) battery.scrolls++;
+        if (!watching) prompt.hide();
+        if (prompt.visible()) {
+            counter.suspend();
+            schedule(350);
+            return;
+        }
         if (watching) {
             record(counter,day,now,root,source,event);
             if (nextSave == 0) nextSave = now + 30_000;
@@ -126,17 +136,41 @@ public final class MeterService extends AccessibilityService {
         } else {
             finishViewer();
         }
-        if (goals == null) goals = new Goals(stats.prefs);
+        if (goals == null || !day.equals(goals.day)) goals = new Goals(stats.prefs);
         long views = stats.views(day) + batch.pending(day);
         long ms = stats.get(day,"time") + batch.pendingTime(day);
         if (watching) {
             long session = counter.sessionTime();
             if (session < lastBreak) lastBreak = 0;
-            if (goals.due(stats.prefs,day,views,ms)) remind("Daily Reel limit reached");
-            else if (goals.breakMinutes > 0 && session-lastBreak >= goals.breakMinutes*60000L) {
+            int minute=java.time.LocalTime.now().toSecondOfDay()/60;
+            boolean focus=stats.prefs.getBoolean("focus",false) && Goals.focus(minute,
+                    stats.prefs.getInt("focusFrom",1320),stats.prefs.getInt("focusTo",420));
+            if (!focus) focused=false;
+            if (goals.due(stats.prefs,day,views,ms)) {
+                cooldownUntil=now+stats.prefs.getInt("cooldown",0)*60000L;
+                remind("Daily Reel limit reached");
+            } else if (!asked && now<cooldownUntil && stats.prefs.getInt("cooldown",0)>0) {
+                asked=true;
+                prompt.show("Cooldown · "+((cooldownUntil-now+59999)/60000)+" min left",null);
+            } else if (focus && !focused) {
+                focused=true;
+                remind("Your focus hours are active");
+            } else if (!asked && stats.prefs.getBoolean("intentional",false)) {
+                asked=true;
+                prompt.show("How long do you want to watch?",min -> timerAt=session+min*60000L);
+            } else if (timerAt>0 && session>=timerAt) {
+                timerAt=0;
+                remind("Your planned time is up");
+            } else if (goals.breakMinutes > 0 && session-lastBreak >= goals.breakMinutes*60000L) {
                 lastBreak = session;
                 remind("Time for a break?");
             }
+        }
+        if (prompt.visible()) {
+            counter.suspend();
+            badge.hide();
+            schedule(350);
+            return;
         }
         if (overlay && (watching || !stats.prefs.getBoolean(Badge.ONLY,true)))
             badge.show(goals,views,ms,counter.sessionViews(),counter.sessionTime());
@@ -224,7 +258,8 @@ public final class MeterService extends AccessibilityService {
     }
 
     private void remind(String message) {
-        android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();
+        if (stats.prefs.getBoolean("prompt",false)) prompt.show(message,null);
+        if (!prompt.visible()) android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();
         if (stats.prefs.getBoolean("vibrate",false)) {
             android.os.Vibrator vibrator = getSystemService(android.os.Vibrator.class);
             if (vibrator != null && vibrator.hasVibrator())
@@ -239,7 +274,9 @@ public final class MeterService extends AccessibilityService {
     }
 
     private void finishViewer() {
-        lastBreak = 0;
+        asked = focused = false;
+        timerAt = lastBreak = 0;
+        prompt.hide();
         counter.stop();
         batch.flush();
         nextSave = 0;

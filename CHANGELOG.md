@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.8](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.8)
+
+- Open **Settings → Focus & wellbeing** to set weekday and weekend limits, schedule local focus hours and review your goal streak. Streaks use consecutive recorded days through yesterday under your current limits.
+- Try a suggested daily time 10% below your average on active days in the previous two weeks. Applying it is optional.
+- Choose a session timer on entry, full-screen break reminders or a cooldown reminder on return after reaching a daily limit. These options start off and can always be dismissed. The cooldown lasts only while the service remains running.
+
+Tested with simulated Android activity. Check reminder timing on your device.
+
 ## [1.7](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.7)
 
 - Open **Reports & insights** in Settings or scroll to the bottom of Home. Browse calendar weeks, months and years and jump to any date.

@@ -29,6 +29,13 @@ final class Backup {
             OPTIONS.put(key,2);
         for (String key : new String[]{Badge.COLOR,Badge.SIZE,Badge.ALPHA,
                 "sessionPeriod","swipeRange","hourRange"}) OPTIONS.put(key,3);
+        for (String key : new String[]{"weekend","focus","prompt","intentional"})
+            OPTIONS.put(key,-1);
+        OPTIONS.put("focusFrom",1439);
+        OPTIONS.put("focusTo",1439);
+        OPTIONS.put("weekCount",99999);
+        OPTIONS.put("weekMinutes",1440);
+        OPTIONS.put("cooldown",120);
         OPTIONS.put(Badge.MODE,4);
         OPTIONS.put(Goals.COUNT,99999);
         OPTIONS.put(Goals.MINUTES,1440);

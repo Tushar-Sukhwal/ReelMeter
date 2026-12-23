@@ -1,6 +1,7 @@
 package dev.reelmeter;
 
 import android.app.Activity;
+import android.text.InputType;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -249,5 +250,42 @@ abstract class Screen extends Activity {
             }
             runOnUiThread(() -> Toast.makeText(this,"CSV saved",Toast.LENGTH_SHORT).show());
         }).start();
+    }
+    void option(LinearLayout parent, String name, String value, Runnable onClick) {
+        LinearLayout row = box(parent,true,0,0);
+        row.setMinimumHeight(dp(52));
+        label(row,name,15,INK,false).setLayoutParams(flex());
+        TextView choice = label(row,value+"  ›",15,GREEN,true);
+        choice.setGravity(Gravity.END);
+        action(row,0,8,onClick);
+    }
+
+    void limit(LinearLayout parent, String title, String key, int max) {
+        int value = stats.prefs.getInt(key,0);
+        option(parent,title,value == 0 ? "Off" : number(value),() -> {
+            EditText input = new EditText(this);
+            input.setInputType(InputType.TYPE_CLASS_NUMBER);
+            if (value > 0) input.setText(String.format(java.util.Locale.getDefault(),"%d",value));
+            input.setSelectAllOnFocus(true);
+            input.setHint("1 – "+max);
+            AlertDialog d = new AlertDialog.Builder(this).setTitle(title).setView(input)
+                    .setNegativeButton("Cancel",null).setPositiveButton("Save",null)
+                    .setNeutralButton("Turn off",(dialog,w) -> {
+                        stats.prefs.edit().remove(key).apply();
+                        refresh();
+                    }).show();
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                int amount;
+                try { amount = Integer.parseInt(input.getText().toString()); }
+                catch (NumberFormatException e) { amount = 0; }
+                if (amount < 1 || amount > max) {
+                    input.setError("Choose 1 to "+max);
+                    return;
+                }
+                stats.prefs.edit().putInt(key,amount).apply();
+                d.dismiss();
+                refresh();
+            });
+        });
     }
 }

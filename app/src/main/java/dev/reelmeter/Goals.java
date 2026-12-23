@@ -6,11 +6,26 @@ import java.time.LocalDate;
 final class Goals {
     static final String COUNT = "limitCount", MINUTES = "limitMinutes", BREAK = "breakMinutes";
     final int count, minutes, breakMinutes;
+    final LocalDate day;
 
     Goals(SharedPreferences prefs) {
-        count = prefs.getInt(COUNT,0);
-        minutes = prefs.getInt(MINUTES,0);
+        this(prefs,LocalDate.now());
+    }
+
+    Goals(SharedPreferences prefs,LocalDate date) {
+        day=date;
+        boolean weekend=date.getDayOfWeek().getValue()>5 && prefs.getBoolean("weekend",false);
+        count = prefs.getInt(weekend ? "weekCount" : COUNT,0);
+        minutes = prefs.getInt(weekend ? "weekMinutes" : MINUTES,0);
         breakMinutes = prefs.getInt(BREAK,0);
+    }
+
+    boolean met(History.Totals total) {
+        return total.days>0 && (count>0 || minutes>0) && progress(total.views,total.time)<=1;
+    }
+
+    static boolean focus(int minute,int start,int end) {
+        return start<end ? minute>=start && minute<end : start>end && (minute>=start || minute<end);
     }
 
     double progress(long views, long ms) {

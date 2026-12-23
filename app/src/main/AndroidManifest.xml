@@ -28,6 +28,7 @@
         <activity android:name=".RangeActivity" android:exported="false"/>
         <activity android:name=".DiagnosticsActivity" android:exported="false"/>
         <activity android:name=".ReportsActivity" android:exported="false"/>
+        <activity android:name=".WellbeingActivity" android:exported="false"/>
         <service android:name=".MeterService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

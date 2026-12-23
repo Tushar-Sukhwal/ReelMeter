@@ -14,7 +14,7 @@ Tested on simulated events and local sample data. Device-specific accuracy and b
   <img src="docs/v1.6/diagnostics.png" width="30%" alt="diagnostics with sample data"/>
 </p>
 
-## What's new in 1.7
+## Calendar reports
 
 - Open **Reports & insights** in Settings or scroll to the bottom of Home. Browse calendar weeks, months and years and jump to any date.
 - Compare weekend and weekday averages, busiest hours, late-night use (10 pm to 6 am), quick skips and the highest and lowest recorded days.
@@ -24,6 +24,18 @@ All summaries run on-device. Verified with synthetic Android activity.
 
 <p>
   <img src="docs/v1.7/report.png" width="30%" alt="report with sample data"/>
+</p>
+
+## What's new in 1.8
+
+- Open **Settings → Focus & wellbeing** to set weekday and weekend limits, schedule local focus hours and review your goal streak. Streaks use consecutive recorded days through yesterday under your current limits.
+- Try a suggested daily time 10% below your average on active days in the previous two weeks. Applying it is optional.
+- Choose a session timer on entry, full-screen break reminders or a cooldown reminder on return after reaching a daily limit. These options start off and can always be dismissed. The cooldown lasts only while the service remains running.
+
+Tested with simulated Android activity. Check reminder timing on your device.
+
+<p>
+  <img src="docs/v1.8/wellbeing.png" width="30%" alt="wellbeing with sample data"/>
 </p>
 
 ## Try it
