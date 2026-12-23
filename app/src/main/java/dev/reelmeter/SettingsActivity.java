@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.provider.Settings;
 import android.widget.LinearLayout;
-import android.widget.Switch;
 
 public final class SettingsActivity extends Screen {
     @Override void render() {
@@ -13,10 +12,15 @@ public final class SettingsActivity extends Screen {
         icon(header,R.drawable.back,"Back",this::finish);
         label(header,"Settings",24,INK,true);
 
+        LinearLayout appearance = card();
+        toggle(appearance,"Dark mode","dark",false);
+        button(appearance,"Floating counter & limits",GREEN,WHITE,() ->
+                startActivity(new Intent(this,CounterActivity.class)));
+
         LinearLayout widgets = card();
         title(widgets,"Dashboard widgets");
         label(widgets,"Choose what appears on Home. Hiding a widget keeps its history.",14,MUTED,false);
-        for (Widget widget : Widget.values()) toggle(widgets,widget.label,widget.key());
+        for (Widget widget : Widget.values()) toggle(widgets,widget.label,widget.key(),true);
         button(widgets,"Show all widgets",MINT,GREEN,() -> {
             SharedPreferences.Editor edit = stats.prefs.edit();
             for (Widget widget : Widget.values()) edit.remove(widget.key());
@@ -26,9 +30,8 @@ public final class SettingsActivity extends Screen {
 
         LinearLayout options = card();
         title(options,"While using Instagram");
-        toggle(options,"Floating daily count",Stats.OVERLAY);
-        label(options,"The badge lets taps through. It can take up to two seconds to disappear when you switch apps.",14,MUTED,false);
-        toggle(options,"Keep battery log",Stats.LOG);
+
+        toggle(options,"Keep battery log",Stats.LOG,true);
         label(options,battery.size() + " of 512 intervals saved. The log compares phone charge with Reel Meter CPU time and screen checks. It cannot isolate this app’s battery drain.",14,MUTED,false);
 
         LinearLayout data = card();
@@ -53,7 +56,7 @@ public final class SettingsActivity extends Screen {
                 MeterService.dashboardOpened();
                 battery.clear();
                 stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).apply();
-                refresh();
+                if (dark) recreate(); else refresh();
             }).show());
 
         LinearLayout about = card();
@@ -63,18 +66,4 @@ public final class SettingsActivity extends Screen {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     }
 
-    private void toggle(LinearLayout parent, String text, String key) {
-        Switch toggle = new Switch(this);
-        toggle.setMinHeight(dp(50));
-        toggle.setText(text);
-        toggle.setTextColor(INK);
-        toggle.setTextSize(16);
-        toggle.setSwitchPadding(dp(6));
-        toggle.setChecked(stats.prefs.getBoolean(key,true));
-        toggle.setOnCheckedChangeListener((v,on) -> {
-            MeterService.dashboardOpened();
-            stats.prefs.edit().putBoolean(key,on).apply();
-        });
-        parent.addView(toggle,FILL,WRAP);
-    }
 }

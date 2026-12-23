@@ -34,6 +34,8 @@ public final class MeterService extends AccessibilityService {
     private Counter counter;
     private Batch batch;
     private Badge badge;
+    private long lastBreak;
+    private Goals goals;
     private BatteryLog battery;
     private boolean watching, changed;
     private long nextCheck, nextSave;
@@ -51,7 +53,7 @@ public final class MeterService extends AccessibilityService {
         stats = new Stats(this);
         batch = new Batch(stats);
         counter = new Counter(batch);
-        badge = new Badge(this);
+        badge = new Badge(this,stats.prefs);
         battery = new BatteryLog(this);
         registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF));
         connected = this;
@@ -118,7 +120,20 @@ public final class MeterService extends AccessibilityService {
         } else {
             finishViewer();
         }
-        if (overlay) badge.show(stats.get(day,"views") + batch.pending(day));
+        if (goals == null) goals = new Goals(stats.prefs);
+        long views = stats.get(day,"views") + batch.pending(day);
+        long ms = stats.get(day,"time") + batch.pendingTime(day);
+        if (watching) {
+            long session = counter.sessionTime();
+            if (session < lastBreak) lastBreak = 0;
+            if (goals.due(stats.prefs,day,views,ms)) remind("Daily Reel limit reached");
+            else if (goals.breakMinutes > 0 && session-lastBreak >= goals.breakMinutes*60000L) {
+                lastBreak = session;
+                remind("Time for a break?");
+            }
+        }
+        if (overlay && (watching || !stats.prefs.getBoolean(Badge.ONLY,true)))
+            badge.show(goals,views,ms,counter.sessionViews(),counter.sessionTime());
         else badge.hide();
         if (watching || overlay || logging)
             schedule(Math.max(1,nextCheck - SystemClock.elapsedRealtime()));
@@ -201,7 +216,23 @@ public final class MeterService extends AccessibilityService {
         return false;
     }
 
+    private void remind(String message) {
+        android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();
+        if (stats.prefs.getBoolean("vibrate",false)) {
+            android.os.Vibrator vibrator = getSystemService(android.os.Vibrator.class);
+            if (vibrator != null && vibrator.hasVibrator())
+                vibrator.vibrate(android.os.VibrationEffect.createOneShot(150,
+                        android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+        }
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (badge != null) badge.hide();
+    }
+
     private void finishViewer() {
+        lastBreak = 0;
         counter.stop();
         batch.flush();
         nextSave = 0;
@@ -213,6 +244,7 @@ public final class MeterService extends AccessibilityService {
         scheduled = false;
         if (stats == null) return;
         nextCheck = 0;
+        goals = null;
         badge.hide();
         finishViewer();
         battery.sample(SystemClock.elapsedRealtime(),true,stats.prefs.getBoolean(Stats.OVERLAY,true));

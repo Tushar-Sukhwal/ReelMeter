@@ -21,6 +21,8 @@ final class Batch implements Counter.Sink {
 
     int pending(LocalDate date) { return date.equals(day) ? views : 0; }
 
+    long pendingTime(LocalDate date) { return date.equals(day) ? time : 0; }
+
     void flush() {
         if (day == null) return;
         storage.add(day, time, views, sessions, longest);

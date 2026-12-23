@@ -21,6 +21,9 @@ final class Counter {
 
     Counter(Sink sink) { this.sink = sink; }
 
+    long sessionTime() { return streak; }
+    int sessionViews() { return seen.size(); }
+
     void stop() {
         day = null;
         seen.clear();

@@ -2,6 +2,19 @@
 
 Personal Android 8.0+ app for estimating Instagram Reels use. It starts collecting after you enable the service. It cannot recover earlier activity.
 
+## What's new in 1.3
+
+- Hold and drag the badge in Instagram. Its position is saved. In **Settings → Floating counter & limits**, switch off edge snapping for free placement or lock it to let taps pass through. The unlocked badge intercepts touches in its own area. By default it hides outside Reels.
+- Choose a minimal count, daily count, count with time, session summary or goal. Adjust size, colour and opacity. Enable dark mode in Settings.
+- Set optional daily count and time limits or repeating session breaks. The badge turns orange at 80% and red at 100%. Reminders never block scrolling. Optional vibration uses Android's VIBRATE permission.
+
+Install over the previous signed release. Tested with simulated Android data. Instagram gestures and vibration still need validation on a phone.
+
+<p>
+  <img src="docs/v1.3/counter.png" width="30%" alt="counter with sample data"/>
+  <img src="docs/v1.3/dark-top.png" width="30%" alt="dark-top with sample data"/>
+</p>
+
 ## Dashboard
 
 These Android UI previews use synthetic data.
@@ -40,7 +53,7 @@ Open Instagram and watch three full-screen Reels for about five seconds each. Re
 
 ## Floating count and battery log
 
-Open **Settings → While using Instagram**. Both features start enabled and can be turned off separately. The floating count includes unsaved views. It lets touches pass through and can remain visible for about two seconds after an app switch. Tracking pauses when you pause Reel Meter.
+Open **Settings → Floating counter & limits** for the badge or **Settings → While using Instagram** for the battery log. Both features start enabled and can be turned off separately. The floating count includes unsaved views. When locked it lets touches pass through and can remain visible for about two seconds after an app switch. Tracking pauses when you pause Reel Meter.
 
 For a battery comparison, try two similar unplugged sessions with the same brightness, network and duration. Leave the battery log on and turn the badge off for one session. After each session open Reel Meter, select **Settings → Your data → Export battery log (.csv)** and choose a local folder such as Downloads. Clear the log between trials. For an independent baseline use Android's battery settings or ADB Batterystats with the accessibility service disabled, then enabled. The in-app log only runs with tracking enabled.
 

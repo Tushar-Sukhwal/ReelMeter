@@ -32,7 +32,28 @@ abstract class Screen extends Activity {
     ScrollView scroll;
     LocalDate today;
 
+    boolean dark;
+
+    int foreground(int color) {
+        if (!dark) return color;
+        if (color == INK) return 0xffedf7ef;
+        if (color == MUTED) return 0xffb6cec6;
+        if (color == GREEN) return 0xff90e6c2;
+        if (color == 0xffa13228) return 0xffffaba1;
+        return color;
+    }
+
+    int background(int color) {
+        if (!dark) return color;
+        if (color == WHITE) return 0xff192d29;
+        if (color == SOFT) return 0xff253e38;
+        if (color == MINT) return 0xff20483e;
+        return color;
+    }
+
     @Override protected void onCreate(Bundle state) {
+        dark = getSharedPreferences("daily",MODE_PRIVATE).getBoolean("dark",false);
+        if (dark) setTheme(R.style.Dark);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         stats = new Stats(this);
@@ -40,6 +61,7 @@ abstract class Screen extends Activity {
         scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         page = new LinearLayout(this);
+        page.setBackgroundColor(dark ? 0xff0d1918 : 0xfff5f5ef);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16),dp(10),dp(16),dp(36));
         scroll.addView(page);
@@ -48,6 +70,10 @@ abstract class Screen extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (dark != stats.prefs.getBoolean("dark",false)) {
+            recreate();
+            return;
+        }
         refresh();
     }
 
@@ -65,7 +91,7 @@ abstract class Screen extends Activity {
 
     GradientDrawable shape(int color, int radius) {
         GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
+        shape.setColor(background(color));
         shape.setCornerRadius(dp(radius));
         return shape;
     }
@@ -105,7 +131,7 @@ abstract class Screen extends Activity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(size);
-        t.setTextColor(color);
+        t.setTextColor(foreground(color));
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         parent.addView(t);
         return t;
@@ -116,6 +142,7 @@ abstract class Screen extends Activity {
     void icon(LinearLayout parent, int resource, String description, Runnable listener) {
         ImageButton b = new ImageButton(this);
         b.setImageResource(resource);
+        b.setColorFilter(foreground(INK));
         b.setContentDescription(description);
         b.setTooltipText(description);
         action(b,0,24,listener);
@@ -126,7 +153,7 @@ abstract class Screen extends Activity {
         Button b = new Button(this);
         b.setAllCaps(false);
         b.setText(text);
-        b.setTextColor(fg);
+        b.setTextColor(foreground(fg));
         b.setTextSize(15);
         b.setMinHeight(dp(48));
         action(b,bg,14,listener);
@@ -152,6 +179,22 @@ abstract class Screen extends Activity {
         LinearLayout cell = box(row,false,0,0);
         label(cell,title,13,MUTED,false);
         label(cell,value,20,INK,true);
+    }
+
+    void toggle(LinearLayout parent, String text, String key, boolean fallback) {
+        Switch toggle = new Switch(this);
+        toggle.setMinHeight(dp(50));
+        toggle.setText(text);
+        toggle.setTextColor(foreground(INK));
+        toggle.setTextSize(16);
+        toggle.setSwitchPadding(dp(6));
+        toggle.setChecked(stats.prefs.getBoolean(key,fallback));
+        toggle.setOnCheckedChangeListener((v,on) -> {
+            MeterService.dashboardOpened();
+            stats.prefs.edit().putBoolean(key,on).apply();
+            if ("dark".equals(key)) recreate();
+        });
+        parent.addView(toggle,FILL,WRAP);
     }
 
     void export(int kind) {

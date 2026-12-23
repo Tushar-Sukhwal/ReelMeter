@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <application android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/extraction" android:theme="@style/Theme"
         android:icon="@drawable/icon" android:label="Reel Meter">
@@ -9,6 +10,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false"/>
+        <activity android:name=".CounterActivity" android:exported="false"/>
         <service android:name=".MeterService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

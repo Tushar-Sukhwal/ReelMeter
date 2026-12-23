@@ -80,7 +80,7 @@ public class DashboardTest {
         preview(page,width,name,0,page.getHeight(),1);
         if ("home".equals(name) || "settings".equals(name)) {
             int end = "home".equals(name) ? screen.page.getChildAt(3).getBottom()
-                    : screen.page.getChildAt(1).getBottom();
+                    : screen.page.getChildAt(2).getBottom();
             preview(page,width,name+"-top",0,end+screen.dp(14),2);
             if ("home".equals(name)) {
                 preview(page,width,"trends",end,screen.page.getChildAt(5).getBottom()+screen.dp(14),2);
@@ -101,6 +101,37 @@ public class DashboardTest {
         file.getParentFile().mkdirs();
         try (FileOutputStream stream = new FileOutputStream(file)) {
             assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,stream));
+        }
+    }
+
+    @Test public void counterLimitsAndAppearance() throws Exception {
+        try (var controller = Robolectric.buildActivity(CounterActivity.class).setup()) {
+            CounterActivity app = controller.get();
+            app.stats.prefs.edit().putInt(Goals.COUNT,100).putInt(Goals.MINUTES,60)
+                    .putInt(Goals.BREAK,15).putInt(Badge.MODE,2).apply();
+            app.refresh();
+            render(app,390,"counter");
+            Goals goals = new Goals(app.stats.prefs);
+            assertEquals(.8,goals.progress(80,60000),.001);
+            assertEquals("50 / 60 min",goals.goal(10,3000000));
+            assertFalse(goals.due(app.stats.prefs,app.today,99,3599999));
+            assertTrue(goals.due(app.stats.prefs,app.today,100,3599999));
+            assertFalse(goals.due(app.stats.prefs,app.today,101,3599999));
+            assertTrue(goals.due(app.stats.prefs,app.today,101,3600000));
+            assertTrue(goals.due(app.stats.prefs,app.today.plusDays(1),100,0));
+            assertEquals("9 this session · 3m",Badge.text(3,goals,20,600000,9,180000));
+            assertEquals(0,Badge.clamp(-1,100));
+            assertEquals(100,Badge.clamp(101,100));
+            find(app.page,"Lock position").performClick();
+            assertTrue(app.stats.prefs.getBoolean(Badge.LOCK,false));
+            app.stats.prefs.edit().putBoolean("dark",true).apply();
+        }
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app = controller.get();
+            sample(app);
+            assertTrue(app.dark);
+            render(app,390,"dark");
+            preview(app.page,390,"dark-top",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
         }
     }
 

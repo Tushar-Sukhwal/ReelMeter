@@ -1,8 +1,4 @@
 <resources>
-    <plurals name="reels_today">
-        <item quantity="one">%1$d Reel today</item>
-        <item quantity="other">%1$d Reels today</item>
-    </plurals>
     <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Daily totals and battery diagnostics stay on this device unless you export them. No screenshots or uploads.</string>
     <style name="Theme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F5EF</item>
@@ -10,5 +6,11 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#F5F5EF</item>
         <item name="android:navigationBarColor">#123B36</item>
+    </style>
+    <style name="Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D1918</item>
+        <item name="android:colorAccent">#8CE8C4</item>
+        <item name="android:statusBarColor">#0D1918</item>
+        <item name="android:navigationBarColor">#0D1918</item>
     </style>
 </resources>

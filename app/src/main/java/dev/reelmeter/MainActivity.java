@@ -121,6 +121,12 @@ public final class MainActivity extends Screen {
         LinearLayout time = box(values,false,0,0);
         label(time,duration(t.time),27,WHITE,true);
         label(time,"Screen time",14,MINT,false);
+        Goals limits = new Goals(stats.prefs);
+        if (limits.count > 0 || limits.minutes > 0) {
+            space(hero,12);
+            String amount = limits.goal(t.views,t.time);
+            label(hero,"Daily limit  ·  " + amount,14,LIME,true);
+        }
         if (enabled) {
             space(hero,16);
             View rule = new View(this);

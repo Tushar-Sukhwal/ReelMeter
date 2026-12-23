@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.3](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.3)
+
+- Hold and drag the badge in Instagram. Its position is saved. In **Settings → Floating counter & limits**, switch off edge snapping for free placement or lock it to let taps pass through. The unlocked badge intercepts touches in its own area. By default it hides outside Reels.
+- Choose a minimal count, daily count, count with time, session summary or goal. Adjust size, colour and opacity. Enable dark mode in Settings.
+- Set optional daily count and time limits or repeating session breaks. The badge turns orange at 80% and red at 100%. Reminders never block scrolling. Optional vibration uses Android's VIBRATE permission.
+
+Install over the previous signed release. Tested with simulated Android data. Instagram gestures and vibration still need validation on a phone.
+
 ## [1.2](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.2)
 
 - See today's activity and all-time totals. Tap the GitHub-style heatmap to inspect individual days. Darker greens mean more Reels, screen time or sessions.
