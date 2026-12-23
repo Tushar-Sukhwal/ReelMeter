@@ -16,6 +16,13 @@ final class Stats implements Counter.Sink {
 
     long get(LocalDate day, String key) { return prefs.getLong(day + key, 0); }
 
+    long views(LocalDate day) { return Math.max(0,get(day,"views")+get(day,"adjust")); }
+
+    void correct(LocalDate day, long count) {
+        prefs.edit().putLong(day+"adjust",count-get(day,"views")).apply();
+        HomeWidget.refresh(app);
+    }
+
     @Override public void add(LocalDate day, long ms, int views, int sessions, long streak) {
         save(day,ms,views,sessions,streak,null);
     }

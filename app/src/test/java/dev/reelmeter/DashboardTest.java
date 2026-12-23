@@ -335,4 +335,33 @@ public class DashboardTest {
                     app.page.getChildAt(5).getBottom()+app.dp(14),2);
         }
     }
+    @Test public void correctionsAndSuspendedPanels() throws Exception {
+        try (var controller=Robolectric.buildActivity(DiagnosticsActivity.class).setup()) {
+            DiagnosticsActivity app=controller.get();
+            app.stats.add(app.today,20000,20,1,20000);
+            app.stats.correct(app.today,16);
+            app.stats.add(app.today,1000,1,0,21000);
+            app.getSharedPreferences("battery",0).edit().putLong("next",1L)
+                    .putString("row0","300000,80,79,,,false,false,280,65,108,true").apply();
+            app.refresh();
+            assertEquals(17,app.history.all.views);
+            render(app,390,"diagnostics");
+            Backup.read(new java.io.ByteArrayInputStream(Backup.create(app.stats.prefs.getAll()))).replace(app.stats.prefs);
+            assertEquals(17,app.stats.views(app.today));
+            find(app.page,"Reset to detected count").performClick();
+            assertEquals(21,app.history.all.views);
+            assertTrue(Swipe.panel("comments_recycler_view"));
+            assertTrue(Swipe.panel("share_sheet_root"));
+            Counter c=new Counter((d,ms,v,s,l) -> {});
+            c.observe(app.today,0,0,0);
+            c.observe(app.today,150,-1,100);
+            c.observe(app.today,200,-1,-120);
+            c.observe(app.today,260,-1,100);
+            c.suspend();
+            c.observe(app.today,10000,1,0);
+            assertEquals(2,c.sessionViews());
+            assertEquals(260,c.sessionTime());
+        }
+    }
+
 }

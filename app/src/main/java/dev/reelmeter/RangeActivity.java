@@ -119,7 +119,7 @@ public final class RangeActivity extends Screen {
             rail.setBackground(shape(SOFT,6));
             View fill = new View(this);
             fill.setBackground(shape(GREEN,6));
-            rail.addView(fill,new LinearLayout.LayoutParams(0,dp(9),(float)t.views/max));
+            rail.addView(fill,new LinearLayout.LayoutParams(0,dp(9),(float)t.views/Math.max(1,max)));
         }
     }
 }

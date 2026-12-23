@@ -53,6 +53,8 @@ public final class SettingsActivity extends Screen {
         LinearLayout options = card();
         title(options,"While using Instagram");
 
+        button(options,"Diagnostics & corrections",MINT,GREEN,() ->
+                startActivity(new Intent(this,DiagnosticsActivity.class)));
         toggle(options,"Keep battery log",Stats.LOG,true);
         label(options,battery.size() + " of 512 intervals saved. The log compares phone charge with Reel Meter CPU time and screen checks. It cannot isolate this app’s battery drain.",14,MUTED,false);
 

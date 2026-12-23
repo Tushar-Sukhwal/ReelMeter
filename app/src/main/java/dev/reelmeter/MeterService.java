@@ -37,7 +37,8 @@ public final class MeterService extends AccessibilityService {
     private long lastBreak;
     private Goals goals;
     private BatteryLog battery;
-    private boolean watching, changed;
+    private boolean watching, changed, covered;
+    static boolean ready() { return connected != null; }
     private long nextCheck, nextSave;
 
     private final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -61,8 +62,10 @@ public final class MeterService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (connected != this || !IG.equals(String.valueOf(event.getPackageName()))) return;
+        if (stats.prefs.getBoolean(Stats.PAUSED,false)) return;
         changed = true;
         int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) nextCheck = 0;
         if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // Content churn must not move the two-second deadline.
             long delay = nextCheck - SystemClock.elapsedRealtime();
@@ -97,13 +100,13 @@ public final class MeterService extends AccessibilityService {
         AccessibilityNodeInfo source = event == null ? null : event.getSource();
         boolean knownPager = source != null && pager(name(source));
         // Reuse the last viewer classification during a scroll burst.
-        if (event == null || now >= nextCheck || (knownPager && !watching)) {
+        if (event == null || now >= nextCheck || (knownPager && !watching) || (source!=null && Swipe.panel(name(source)))) {
             // On a static non-Reels screen only verify the foreground package.
-            if (knownPager) {
-                watching = true;
-            } else if (changed || watching) {
+            if (changed || covered) {
                 if (logging) battery.scans++;
-                watching = viewer(root);
+                int state = viewer(root);
+                covered = state == -1;
+                watching = !covered && (state == 1 || knownPager);
             }
             changed = false;
             nextCheck = now + 2000;
@@ -117,11 +120,14 @@ public final class MeterService extends AccessibilityService {
                 batch.flush();
                 nextSave = now + 30_000;
             }
+        } else if (covered) {
+            counter.suspend();
+            batch.flush();
         } else {
             finishViewer();
         }
         if (goals == null) goals = new Goals(stats.prefs);
-        long views = stats.get(day,"views") + batch.pending(day);
+        long views = stats.views(day) + batch.pending(day);
         long ms = stats.get(day,"time") + batch.pendingTime(day);
         if (watching) {
             long session = counter.sessionTime();
@@ -135,7 +141,7 @@ public final class MeterService extends AccessibilityService {
         if (overlay && (watching || !stats.prefs.getBoolean(Badge.ONLY,true)))
             badge.show(goals,views,ms,counter.sessionViews(),counter.sessionTime());
         else badge.hide();
-        if (watching || overlay || logging)
+        if (watching || covered || (overlay && !stats.prefs.getBoolean(Badge.ONLY,true)) || logging)
             schedule(Math.max(1,nextCheck - SystemClock.elapsedRealtime()));
     }
 
@@ -192,28 +198,29 @@ public final class MeterService extends AccessibilityService {
             || id.equals("clips_viewer_recycler_view") || id.equals("reels_viewer_pager");
     }
 
-    private static boolean viewer(AccessibilityNodeInfo root) {
+    static int viewer(AccessibilityNodeInfo root) {
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
-        boolean like = false, comment = false;
+        boolean like = false, comment = false, viewer = false;
         for (int budget = 240; budget > 0 && !queue.isEmpty(); budget--) {
             AccessibilityNodeInfo node = queue.remove();
             if (node.isVisibleToUser()) {
                 String id = name(node);
-                if (id.equals("clips_tab") && node.isSelected()) return true;
+                if (Swipe.panel(id)) return -1;
+                if (id.equals("clips_tab") && node.isSelected()) viewer = true;
                 if (pager(id) || id.equals("clips_viewer_root") ||
                     id.equals("clips_viewer_video_layout") || id.equals("clips_viewer_container"))
-                    return true;
+                    viewer = true;
                 like |= id.equals("clips_viewer_like_button");
                 comment |= id.equals("clips_viewer_comment_button");
-                if (like && comment) return true;
+                if (like && comment) viewer = true;
             }
             for (int i = 0; i < node.getChildCount() && queue.size() < budget; i++) {
                 AccessibilityNodeInfo child = node.getChild(i);
                 if (child != null) queue.add(child);
             }
         }
-        return false;
+        return viewer ? 1 : 0;
     }
 
     private void remind(String message) {
@@ -243,6 +250,7 @@ public final class MeterService extends AccessibilityService {
         handler.removeCallbacks(poll);
         scheduled = false;
         if (stats == null) return;
+        covered = false;
         nextCheck = 0;
         goals = null;
         badge.hide();

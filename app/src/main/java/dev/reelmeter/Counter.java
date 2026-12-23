@@ -22,6 +22,8 @@ final class Counter {
     private long position, origin;
     private boolean indexed;
     private long lastScroll;
+    private int direction;
+    private boolean suspended;
 
     Counter(Sink sink) { this.sink = sink; }
 
@@ -31,11 +33,15 @@ final class Counter {
     void stop() {
         day = null;
         seen.clear();
-        indexed = false;
+        indexed = suspended = false;
+        direction = 0;
         position = 0;
         lastScroll = -1000;
         streak = 0;
     }
+
+    // Ignore time spent in a comments/share panel but remember the current position.
+    void suspend() { suspended = day != null; }
 
     // page = -1 if no index is available. dy is the signed vertical scroll delta.
     void observe(LocalDate today, long now, int page, int dy) {
@@ -43,6 +49,11 @@ final class Counter {
     }
 
     void observe(LocalDate today, long now, int page, int dy, int millisOfDay) {
+        if (suspended && today.equals(day)) {
+            arrived += now-last;
+            last = now;
+            suspended = false;
+        }
         boolean entering = !today.equals(day) || now - last > 3000;
         if (entering) {
             stop();
@@ -67,7 +78,10 @@ final class Counter {
     }
 
     private void move(long now, int page, int dy, boolean entering) {
-        boolean burst = now - lastScroll < 180;
+        int sign = Integer.signum(dy);
+        boolean reversal = sign!=0 && direction!=0 && sign!=direction;
+        boolean burst = now - lastScroll < 135 && !reversal;
+        if (sign!=0) direction = sign;
         lastScroll = now;
         if (page >= 0) {
             // Indexed transitions are never debounced. Anchor a late first index to

@@ -47,7 +47,7 @@ final class Backup {
         for (LocalDate day : history.dates()) {
             History.Totals t = history.day(day);
             out.writeLong(day.toEpochDay());
-            out.writeLong(t.views);
+            out.writeLong((Long)prefs.get(day+"views"));
             out.writeLong(t.time);
             out.writeLong(t.sessions);
             out.writeLong(t.longest);
@@ -58,6 +58,15 @@ final class Backup {
             if (prefs.containsKey(key)) {
                 out.writeUTF(key);
                 out.writeUTF(String.valueOf(prefs.get(key)));
+            }
+        }
+        for (LocalDate day : history.dates()) {
+            for (String suffix : new String[]{"adjust"}) {
+                String key = day+suffix;
+                if (prefs.containsKey(key)) {
+                    out.writeUTF(key);
+                    out.writeUTF(String.valueOf(prefs.get(key)));
+                }
             }
         }
         out.writeUTF("");
@@ -123,6 +132,14 @@ final class Backup {
         while (true) {
             String key = in.readUTF();
             if (key.isEmpty()) break;
+            if (key.length()==16 && key.endsWith("adjust")) {
+                Object raw = validated.get(key.substring(0,10)+"views");
+                check(raw instanceof Long && !validated.containsKey(key));
+                long delta = Long.parseLong(in.readUTF());
+                check(delta>=-(Long)raw && delta<=100000000);
+                validated.put(key,delta);
+                continue;
+            }
             check(OPTIONS.containsKey(key) && !validated.containsKey(key));
             String text = in.readUTF();
             int max = OPTIONS.get(key);

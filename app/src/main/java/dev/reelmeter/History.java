@@ -55,6 +55,8 @@ final class History {
             long count = read(prefs,key);
             if (count <= 0) continue;
             try {
+                Object delta = prefs.get(prefix+"adjust");
+                if (delta instanceof Long adjustment) count = Math.max(0,count+adjustment);
                 days.put(LocalDate.parse(prefix),new Totals(count,read(prefs,prefix+"time"),
                         read(prefs,prefix+"sessions"),read(prefs,prefix+"longest"),1));
                 Object stored = prefs.get(prefix+Patterns.KEY);

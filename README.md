@@ -2,6 +2,18 @@
 
 Personal Android 8.0+ app for estimating Instagram Reels use. It starts collecting after you enable the service. It cannot recover earlier activity.
 
+## What's new in 1.6
+
+- Open **Settings → Diagnostics & corrections** to check service status, app CPU time, scroll events and viewer scans. Choose a recorded date to adjust its count or restore the detected value. Corrections leave raw timing and hourly data intact.
+- Quick direction reversals are handled separately from duplicate swipe events. Recognized comment and share panels suspend timing and retain the current position. Horizontal lists are ignored.
+- Skip repeat scans of unchanged screens. Compare quick skips under three seconds with longer views in Swipe habits.
+
+Tested on simulated events and local sample data. Device-specific accuracy and battery savings are unmeasured.
+
+<p>
+  <img src="docs/v1.6/diagnostics.png" width="30%" alt="diagnostics with sample data"/>
+</p>
+
 ## Try it
 
 Install the [latest signed APK](https://github.com/Tushar-Sukhwal/ReelMeter/releases/latest) on your phone. See the [changelog](CHANGELOG.md) for upgrade notes. Open Reel Meter, choose **Open Accessibility settings**, select **Reel Meter** and enable it. Android grants broad screen-reading access to accessibility services. Only enable this if you are comfortable with that access. Disable it in the same settings to revoke access.
@@ -76,7 +88,7 @@ The custom range CSV adds 24 local hourly counts, 24 hourly durations in millise
 
 - Only events from com.instagram.android trigger tracking. Scroll events take priority. While Instagram is open, the tracker checks about every two seconds when the viewer, badge or log is active. It checks the package before traversing Instagram UI nodes. It uses visible view IDs, selected state, geometry and scroll indices. It does not extract captions, usernames, audio, images or video.
 - A detected position counts immediately, even on a quick skip. Each position counts once within a continuous session. Returning to it still adds screen time. Reel Meter keeps only a temporary set of positions in memory. It does not identify individual videos.
-- When page numbers are unavailable, the tracker estimates movement from vertical direction and groups deltas less than 180 milliseconds apart. Ambiguous scrolls from other lists and sideways photo swipes are ignored. Missing events, reused positions or rapid unnumbered swipes can cause inaccurate counts.
+- When page numbers are unavailable, the tracker estimates movement from vertical direction and groups deltas less than 135 milliseconds apart. Ambiguous scrolls from other lists and sideways photo swipes are ignored. Missing events, reused positions or rapid unnumbered swipes can cause inaccurate counts.
 - Leaving the viewer, locking the phone, long observation gaps and local midnight reset the session. A Reel spanning midnight can count on both days. The average is tracked time divided by views.
 - This is visible screen time. Pauses, overlays and ads can count. Reopening the viewer starts a new session and can count the same video again. Instagram UI changes, unavailable accessibility IDs, scrolling inside the viewer and missing events can cause missed or extra counts. Validate on the intended phone and Instagram version before relying on the results.
 

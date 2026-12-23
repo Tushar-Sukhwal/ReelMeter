@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.6](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.6)
+
+- Open **Settings → Diagnostics & corrections** to check service status, app CPU time, scroll events and viewer scans. Choose a recorded date to adjust its count or restore the detected value. Corrections leave raw timing and hourly data intact.
+- Quick direction reversals are handled separately from duplicate swipe events. Recognized comment and share panels suspend timing and retain the current position. Horizontal lists are ignored.
+- Skip repeat scans of unchanged screens. Compare quick skips under three seconds with longer views in Swipe habits.
+
+Tested on simulated events and local sample data. Device-specific accuracy and battery savings are unmeasured.
+
 ## [1.5](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.5)
 
 - Tap the calendar icon to pick an inclusive date range. Compare daily totals, hourly activity and swipe habits. Export the selected days with hourly and swipe columns. Missing historical detail stays blank.

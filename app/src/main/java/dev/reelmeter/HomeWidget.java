@@ -38,7 +38,7 @@ public class HomeWidget extends AppWidgetProvider {
         long count = 0, ms = 0;
         for (int i=0;i<(week ? 7 : 1);i++) {
             LocalDate date = today.minusDays(i);
-            count += prefs.getLong(date+"views",0);
+            count += Math.max(0,prefs.getLong(date+"views",0)+prefs.getLong(date+"adjust",0));
             ms += prefs.getLong(date+"time",0);
         }
         RemoteViews view = new RemoteViews(context.getPackageName(),R.layout.home_widget);
