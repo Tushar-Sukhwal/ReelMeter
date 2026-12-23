@@ -17,7 +17,7 @@ import static dev.reelmeter.Screen.*;
 
 final class Charts {
     private static final int[] HEAT = {0xffe9eeeb,0xffbcebb9,0xff69cc8c,0xff259967,0xff00543f};
-    private static final String[] METRICS = {"Reels","Time","Sessions"};
+    private static final String[] METRICS = {"Views","Time","Sessions"};
     private final MainActivity ui;
     private final History history;
     private final LocalDate today;
@@ -66,7 +66,7 @@ final class Charts {
     }
 
     private String summary(Totals t) {
-        return ui.number(t.views) + (t.views == 1 ? " Reel" : " Reels") + "  ·  "
+        return ui.number(t.views) + (t.views == 1 ? " view" : " views") + "  ·  "
                 + ui.duration(t.time) + "  ·  " + ui.number(t.sessions)
                 + (t.sessions == 1 ? " session" : " sessions");
     }
@@ -183,7 +183,7 @@ final class Charts {
         }
         // Scale each series to its own peak and label the highlighted value.
         String high = value(m,peak);
-        if (m != Metric.TIME) high += m == Metric.VIEWS ? (peak == 1 ? " Reel" : " Reels")
+        if (m != Metric.TIME) high += m == Metric.VIEWS ? (peak == 1 ? " view" : " views")
                 : (peak == 1 ? " session" : " sessions");
         ui.label(panel,"Peak " + (months ? "month" : "day") + "  ·  " + high,13,GREEN,true);
         ui.space(panel,6);

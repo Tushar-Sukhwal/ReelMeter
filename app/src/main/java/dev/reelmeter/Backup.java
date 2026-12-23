@@ -13,11 +13,11 @@ import java.util.Map;
 import java.util.zip.CRC32;
 
 /**
- * Versioned offline file. CRC catches accidental damage. Files are not encrypted.
+ * Versioned payload inside ProtectedFile. Legacy files used a bare payload.
  * Explicitly allow only supported settings and bounded aggregate measurements.
  */
 final class Backup {
-    private static final int MAGIC = 0x524d4201, MAX_BYTES = 12*1024*1024;
+    private static final int LEGACY = 0x524d4201, MAGIC = 0x524d4202, MAX_BYTES = 12*1024*1024;
     private static final Map<String,Integer> OPTIONS = new HashMap<>();
     static {
         // -1 denotes a boolean and -2 denotes a fraction. Other values are inclusive maxima.
@@ -43,6 +43,10 @@ final class Backup {
         OPTIONS.put(Goals.COUNT,99999);
         OPTIONS.put(Goals.MINUTES,1440);
         OPTIONS.put(Goals.BREAK,1440);
+        for (Platform platform : Platform.values()) {
+            OPTIONS.put(platform.prefix+Goals.COUNT,99999);
+            OPTIONS.put(platform.prefix+Goals.MINUTES,1440);
+        }
     }
 
     private final Map<String,Object> validated = new HashMap<>();
@@ -63,6 +67,20 @@ final class Backup {
             out.writeLong(t.longest);
             Patterns p = history.details(day);
             out.writeUTF(p == null ? "" : p.encode());
+            boolean split=prefs.containsKey(Platform.INSTAGRAM.prefix+day+"views");
+            out.writeBoolean(split);
+            if (split) {
+                for (Platform platform : Platform.values()) {
+                    String base=platform.prefix+day;
+                    if (!prefs.containsKey(base+"views") || (long)prefs.get(base+"views")==0) continue;
+                    out.writeUTF(platform.id);
+                    for (String key : new String[]{"views","time","sessions","longest"})
+                        out.writeLong((long)prefs.get(base+key));
+                    String detail=(String)prefs.get(base+Patterns.KEY);
+                    out.writeUTF(detail==null ? "" : detail);
+                }
+                out.writeUTF("");
+            }
         }
         for (String key : OPTIONS.keySet()) {
             if (prefs.containsKey(key)) {
@@ -110,7 +128,8 @@ final class Backup {
     private Backup(byte[] bytes) throws IOException {
         check(bytes.length>=18 && bytes.length<=MAX_BYTES);
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
-        check(in.readInt()==MAGIC);
+        int version=in.readInt();
+        check(version==MAGIC || version==LEGACY);
         days = in.readInt();
         check(days>=0 && days<=20000);
         long last = Long.MIN_VALUE;
@@ -119,25 +138,8 @@ final class Backup {
             check(epoch>=0 && epoch<100000 && epoch>last);
             last = epoch;
             String day = LocalDate.ofEpochDay(epoch).toString();
-            long views = in.readLong(), time = in.readLong(), sessions = in.readLong(), longest = in.readLong();
-            check(views>0 && views<=100_000_000L && sessions>0 && sessions<=views &&
-                    time>=0 && time<=172800000 && longest>=0 && longest<=time);
-            validated.put(day+"views",views);
-            validated.put(day+"time",time);
-            validated.put(day+"sessions",sessions);
-            validated.put(day+"longest",longest);
-            String details = in.readUTF();
-            if (!details.isEmpty()) {
-                check(details.length()<=600);
-                Patterns p = Patterns.decode(details);
-                long hourlyViews = 0, hourlyTime = 0;
-                for (int h=0;h<24;h++) {
-                    hourlyViews += p.views(h);
-                    hourlyTime += p.time(h);
-                }
-                check(hourlyViews<=views && hourlyTime<=time);
-                validated.put(day+Patterns.KEY,p.encode());
-            }
+            readTotals(in,day);
+            if (version==MAGIC && in.readBoolean()) readPlatforms(in,day);
         }
         while (true) {
             String key = in.readUTF();
@@ -169,11 +171,55 @@ final class Backup {
         check(in.available()==8 && in.readLong()==checksum(bytes,bytes.length-8));
     }
 
+    private void readTotals(DataInputStream in,String day) throws IOException {
+        long views = in.readLong(), time = in.readLong(), sessions = in.readLong(), longest = in.readLong();
+        check(views>0 && views<=100_000_000L && sessions>0 && sessions<=views &&
+                time>=0 && time<=172800000 && longest>=0 && longest<=time);
+        validated.put(day+"views",views);
+        validated.put(day+"time",time);
+        validated.put(day+"sessions",sessions);
+        validated.put(day+"longest",longest);
+        String details = in.readUTF();
+        if (!details.isEmpty()) {
+            check(details.length()<=600);
+            Patterns p = Patterns.decode(details);
+            long hourlyViews = 0, hourlyTime = 0;
+            for (int h=0;h<24;h++) {
+                hourlyViews += p.views(h);
+                hourlyTime += p.time(h);
+            }
+            check(hourlyViews<=views && hourlyTime<=time);
+            validated.put(day+Patterns.KEY,p.encode());
+        }
+    }
+
+    private void readPlatforms(DataInputStream in,String day) throws IOException {
+        long views=0,time=0,sessions=0,longest=0;
+        while (true) {
+            String id=in.readUTF();
+            if (id.isEmpty()) break;
+            Platform platform=Platform.byId(id);
+            check(platform!=null);
+            String base=platform.prefix+day;
+            check(!validated.containsKey(base+"views"));
+            readTotals(in,base);
+            views+=(long)validated.get(base+"views");
+            time+=(long)validated.get(base+"time");
+            sessions+=(long)validated.get(base+"sessions");
+            longest=Math.max(longest,(long)validated.get(base+"longest"));
+        }
+        check(views==(long)validated.get(day+"views") && time==(long)validated.get(day+"time")
+                && sessions==(long)validated.get(day+"sessions") && longest==(long)validated.get(day+"longest"));
+        validated.putIfAbsent(Platform.INSTAGRAM.prefix+day+"views",0L);
+        validated.put("mixed",true);
+    }
+
     void replace(SharedPreferences prefs) {
         // One preferences transaction. Never import the tracking or diagnostic opt-in state.
         SharedPreferences.Editor edit = prefs.edit().clear()
                 .putBoolean(Stats.PAUSED,prefs.getBoolean(Stats.PAUSED,false))
                 .putBoolean(Stats.LOG,prefs.getBoolean(Stats.LOG,true));
+        for (Platform p : Platform.values()) edit.putBoolean(p.toggle,p.enabled(prefs));
         validated.forEach((key,value) -> {
             if (value instanceof Long n) edit.putLong(key,n);
             else if (value instanceof Float f) edit.putFloat(key,f);

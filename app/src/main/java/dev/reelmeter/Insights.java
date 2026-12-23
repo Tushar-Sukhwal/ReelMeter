@@ -43,14 +43,14 @@ final class Insights {
     private String hour(int index) { return String.format(Locale.getDefault(),"%02d:00",index); }
 
     private String hourText(Patterns p, int i) {
-        return hour(i)+"  ·  "+ui.number(p.views(i))+(p.views(i)==1 ? " Reel  ·  " : " Reels  ·  ")+ui.duration(p.time(i));
+        return hour(i)+"  ·  "+ui.number(p.views(i))+(p.views(i)==1 ? " view  ·  " : " views  ·  ")+ui.duration(p.time(i));
     }
 
     void hours(LinearLayout panel) {
         ui.title(panel,"Hourly activity");
         Patterns p = range(panel,"hourRange",() -> hours(panel));
         if (p.empty()) {
-            ui.label(panel,"Hourly data starts with v1.4. Watch Reels to fill this chart.",14,MUTED,false);
+            ui.label(panel,"Hourly data starts with v1.4. Watch short videos to fill this chart.",14,MUTED,false);
             return;
         }
         ui.label(panel,"Darker hours mean more screen time. Tap an hour for details.",14,MUTED,false);
@@ -93,7 +93,7 @@ final class Insights {
         }
         int percent = Math.round(100f*p.quick()/p.swipes());
         ui.label(panel,percent+"% quick skips",24,GREEN,true);
-        ui.label(panel,"Under 3 seconds before changing Reels",14,MUTED,false);
+        ui.label(panel,"Under 3 seconds before switching videos",14,MUTED,false);
         ui.space(panel,12);
         LinearLayout track = ui.box(panel,true,0,0);
         track.setWeightSum(100);
@@ -108,7 +108,7 @@ final class Insights {
         ui.space(panel,12);
         ui.label(panel,String.format(Locale.getDefault(),"%.1fs on average before a swipe",
                 p.average()/1000.0),15,INK,true);
-        ui.label(panel,"Includes revisits. Excludes the last Reel on exit.",13,MUTED,false);
+        ui.label(panel,"Includes revisits. Excludes the last video on exit.",13,MUTED,false);
     }
 
     private void compare(LinearLayout panel, String name, long current, long previous, boolean duration) {
@@ -128,7 +128,7 @@ final class Insights {
         ui.label(panel,"Last 7 days through today vs. the previous 7 days",14,MUTED,false);
         History.Totals now = history.between(today.minusDays(6),today);
         History.Totals before = history.between(today.minusDays(13),today.minusDays(7));
-        compare(panel,"Reels",now.views,before.views,false);
+        compare(panel,"Views",now.views,before.views,false);
         compare(panel,"Screen time",now.time,before.time,true);
         compare(panel,"Sessions",now.sessions,before.sessions,false);
     }

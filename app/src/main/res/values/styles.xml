@@ -4,7 +4,7 @@
     <string name="widget_open">Tap to open</string>
     <string name="widget_day">Reel Meter · Today</string>
     <string name="widget_week">Reel Meter · 7 days</string>
-    <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Daily totals, hourly activity, swipe summaries and battery diagnostics stay on this device unless you export them. No screenshots or uploads.</string>
+    <string name="disclosure">Reel Meter checks screen elements and scrolls in selected apps to estimate short video views and time. Instagram is selected by default. You can opt in to YouTube, Facebook or TikTok. Daily totals, hourly activity, swipe summaries and battery diagnostics stay on this device unless you export them. No screenshots or uploads.</string>
     <style name="Theme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F5EF</item>
         <item name="android:colorAccent">#00695C</item>

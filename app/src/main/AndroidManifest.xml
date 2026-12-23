@@ -43,6 +43,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget"/>
         </receiver>
+        <activity android:name=".PlatformsActivity" android:exported="false"/>
+        <activity android:name=".AboutActivity" android:exported="false"/>
         <service android:name=".MeterService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

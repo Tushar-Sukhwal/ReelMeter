@@ -43,7 +43,7 @@ public final class ReportsActivity extends Screen {
     @Override void render() {
         LinearLayout header=box(page,true,0,0);
         icon(header,R.drawable.back,"Back",this::finish);
-        label(header,"Your reports",23,INK,true).setLayoutParams(flex());
+        label(header,source==null ? "Your reports" : source.label,23,INK,true).setLayoutParams(flex());
         icon(header,R.drawable.calendar,"Pick a date",() -> new DatePickerDialog(this,
                 (v,y,m,d) -> jump(LocalDate.of(y,m+1,d)),anchor.getYear(),anchor.getMonthValue()-1,
                 anchor.getDayOfMonth()).show());
@@ -65,11 +65,11 @@ public final class ReportsActivity extends Screen {
             return;
         }
         LinearLayout hero=box(page,false,INK,20);
-        label(hero,number(t.views)+" Reels",32,LIME,true);
+        label(hero,number(t.views)+" views",32,LIME,true);
         label(hero,duration(t.time)+" on screen",21,WHITE,true);
         space(hero,12);
         label(hero,t.days+" active days  ·  "+number(t.sessions)+" sessions",14,MINT,false);
-        label(hero,String.format(Locale.getDefault(),"%.1f Reels per minute  ·  %s per Reel",
+        label(hero,String.format(Locale.getDefault(),"%.1f views per minute  ·  %s per view",
                 t.time==0 ? 0 : 60000.0*t.views/t.time,duration(t.perReel())),14,MINT,false);
 
         LinearLayout insights=card();
@@ -104,12 +104,12 @@ public final class ReportsActivity extends Screen {
         line(insights,"Highest recorded day  ·  "+date(high)+"  ·  "+duration(selected.day(high).time));
         if (period==0) button(page,"Save or share week image",MINT,GREEN,() ->
                 new android.app.AlertDialog.Builder(this).setTitle("Save weekly image?")
-                        .setMessage("The image includes your dates, daily counts and weekly totals. Choose a private local folder. You can share it after saving.")
+                        .setMessage("The image includes the selected report name, dates, daily counts and weekly totals. Choose a private local folder. You can share it after saving.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w) -> {
                             android.content.Intent save=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
                                     .setType("image/png").addCategory(android.content.Intent.CATEGORY_OPENABLE)
                                     .putExtra(android.content.Intent.EXTRA_LOCAL_ONLY,true)
-                                    .putExtra(android.content.Intent.EXTRA_TITLE,"reel-meter-"+from+".png");
+                                    .putExtra(android.content.Intent.EXTRA_TITLE,filePrefix()+from+".png");
                             try { startActivityForResult(save,53); }
                             catch(android.content.ActivityNotFoundException e) { notice("File picker unavailable"); }
                         }).show());
@@ -127,7 +127,7 @@ public final class ReportsActivity extends Screen {
                 !"content".equals(data.getData().getScheme())) return;
         android.net.Uri uri=data.getData();
         LocalDate first=start(), end=shift(1).isAfter(LocalDate.now()) ? LocalDate.now() : shift(1).minusDays(1);
-        History source=new History(stats.prefs.getAll()).slice(first,end);
+        History source=snapshot().slice(first,end);
         if (source.all.days==0) return;
         new Thread(() -> {
             try (java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
@@ -168,7 +168,7 @@ public final class ReportsActivity extends Screen {
             return;
         }
         label(panel,date(before)+" – "+date(until),13,MUTED,false);
-        line(panel,number(t.views)+" Reels vs. "+number(old.views)+" previously.");
+        line(panel,number(t.views)+" views vs. "+number(old.views)+" previously.");
         line(panel,duration(t.time)+" on screen vs. "+duration(old.time)+" previously.");
         long difference=old.time/old.days*t.days-t.time;
         line(panel,duration(Math.abs(difference))+(difference>=0 ? " saved" : " extra")+

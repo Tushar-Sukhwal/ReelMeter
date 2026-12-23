@@ -17,7 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayDeque;
 
 public final class MeterService extends AccessibilityService {
-    private static final String IG = "com.instagram.android";
+    private Goals appGoals;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scheduled;
     private final Runnable poll = () -> {
@@ -37,6 +37,7 @@ public final class MeterService extends AccessibilityService {
     private BreakPrompt prompt;
     private boolean asked, focused;
     private long timerAt, cooldownUntil;
+    private final java.util.EnumMap<Platform,Long> appCooldown=new java.util.EnumMap<>(Platform.class);
     private long lastBreak;
     private Goals goals;
     private BatteryLog battery;
@@ -62,10 +63,30 @@ public final class MeterService extends AccessibilityService {
         prompt = new BreakPrompt(this);
         registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF));
         connected = this;
+        updateFilter();
+    }
+
+    static void updateFilter() {
+        MeterService service=connected;
+        if (service==null) return;
+        android.accessibilityservice.AccessibilityServiceInfo info=service.getServiceInfo();
+        if (info==null) return;
+        info.packageNames=Platform.allowed(service.stats.prefs);
+        service.setServiceInfo(info);
+    }
+
+    void switchTo(Platform platform) {
+        if (platform==stats.platform) return;
+        stopCounting();
+        stats.platform=platform;
+        changed=true;
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (connected != this || !IG.equals(String.valueOf(event.getPackageName()))) return;
+        if (connected != this) return;
+        Platform candidate=Platform.identify(event.getPackageName());
+        if (candidate==null || !candidate.enabled(stats.prefs)) return;
+        if (candidate!=stats.platform) nextCheck=0;
         if (stats.prefs.getBoolean(Stats.PAUSED,false)) return;
         changed = true;
         int type = event.getEventType();
@@ -94,21 +115,26 @@ public final class MeterService extends AccessibilityService {
             return;
         }
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || !IG.equals(String.valueOf(root.getPackageName()))) {
+        Platform platform=root==null ? null : Platform.identify(root.getPackageName());
+        if (platform==null || !platform.enabled(stats.prefs)) {
             stopCounting();
             return;
         }
+        switchTo(platform);
+        if (event!=null && !root.getPackageName().toString().contentEquals(event.getPackageName())) event=null;
         boolean overlay = stats.prefs.getBoolean(Stats.OVERLAY,true);
         boolean logging = stats.prefs.getBoolean(Stats.LOG,true);
         if (logging) battery.sample(now,false,overlay);
         AccessibilityNodeInfo source = event == null ? null : event.getSource();
-        boolean knownPager = source != null && pager(name(source));
+        if (source!=null && source.getPackageName()!=null &&
+                !root.getPackageName().toString().contentEquals(source.getPackageName())) source=null;
+        boolean knownPager = source!=null && platform.pager(name(source)) && platform!=Platform.TIKTOK;
         // Reuse the last viewer classification during a scroll burst.
         if (event == null || now >= nextCheck || (knownPager && !watching) || (source!=null && Swipe.panel(name(source)))) {
             // On a static non-Reels screen only verify the foreground package.
             if (changed || covered) {
                 if (logging) battery.scans++;
-                int state = viewer(root);
+                int state = viewer(root,platform);
                 covered = state == -1;
                 watching = !covered && (state == 1 || knownPager);
             }
@@ -136,7 +162,10 @@ public final class MeterService extends AccessibilityService {
         } else {
             finishViewer();
         }
-        if (goals == null || !day.equals(goals.day)) goals = new Goals(stats.prefs);
+        if (goals==null || !day.equals(goals.day)) {
+            goals=new Goals(stats.prefs,day);
+            appGoals=new Goals(stats.prefs,platform,day);
+        }
         long views = stats.views(day) + batch.pending(day);
         long ms = stats.get(day,"time") + batch.pendingTime(day);
         if (watching) {
@@ -146,12 +175,18 @@ public final class MeterService extends AccessibilityService {
             boolean focus=stats.prefs.getBoolean("focus",false) && Goals.focus(minute,
                     stats.prefs.getInt("focusFrom",1320),stats.prefs.getInt("focusTo",420));
             if (!focus) focused=false;
-            if (goals.due(stats.prefs,day,views,ms)) {
-                cooldownUntil=now+stats.prefs.getInt("cooldown",0)*60000L;
-                remind("Daily Reel limit reached");
-            } else if (!asked && now<cooldownUntil && stats.prefs.getInt("cooldown",0)>0) {
+            boolean combined=goals.due(stats.prefs,day,views,ms);
+            boolean specific=(appGoals.count>0 || appGoals.minutes>0) && appGoals.due(stats.prefs,day,
+                    stats.detected(platform,day,"views")+batch.pending(day),stats.detected(platform,day,"time")+batch.pendingTime(day));
+            long until=Math.max(cooldownUntil,appCooldown.getOrDefault(platform,0L));
+            if (combined || specific) {
+                long deadline=now+stats.prefs.getInt("cooldown",0)*60000L;
+                if (combined) cooldownUntil=deadline;
+                if (specific) appCooldown.put(platform,deadline);
+                remind((specific ? platform.label+(combined ? " and combined" : "") : "Daily")+" limit reached");
+            } else if (!asked && now<until && stats.prefs.getInt("cooldown",0)>0) {
                 asked=true;
-                prompt.show("Cooldown · "+((cooldownUntil-now+59999)/60000)+" min left",null);
+                prompt.show("Cooldown · "+((until-now+59999)/60000)+" min left",null);
             } else if (focus && !focused) {
                 focused=true;
                 remind("Your focus hours are active");
@@ -204,7 +239,8 @@ public final class MeterService extends AccessibilityService {
     private static boolean reelMovement(AccessibilityNodeInfo root, AccessibilityNodeInfo source,
                                         AccessibilityEvent event, int dx, int dy) {
         String id = name(source);
-        boolean knownPager = pager(id);
+        Platform platform=Platform.identify(root.getPackageName());
+        boolean knownPager=platform!=null && platform.pager(id);
         String type = String.valueOf(source.getClassName());
         boolean list = type.contains("ViewPager") || type.contains("RecyclerView") ||
                 type.contains("ListView");
@@ -227,34 +263,51 @@ public final class MeterService extends AccessibilityService {
         return id == null ? "" : id.substring(id.lastIndexOf('/') + 1);
     }
 
-    private static boolean pager(String id) {
-        return id.equals("clips_viewer_view_pager") || id.equals("clips_viewer_pager")
-            || id.equals("clips_viewer_recycler_view") || id.equals("reels_viewer_pager");
-    }
-
-    static int viewer(AccessibilityNodeInfo root) {
+    static int viewer(AccessibilityNodeInfo root,Platform platform) {
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
-        boolean like = false, comment = false, viewer = false;
-        for (int budget = 240; budget > 0 && !queue.isEmpty(); budget--) {
-            AccessibilityNodeInfo node = queue.remove();
+        boolean like=false, comment=false, viewer=false, feed=false, seek=false;
+        boolean structural=platform==Platform.FACEBOOK || platform==Platform.TIKTOK;
+        Rect screen=new Rect(), bounds=new Rect();
+        if (structural) root.getBoundsInScreen(screen);
+        int controls=0;
+        for (int budget=240; budget>0 && !queue.isEmpty(); budget--) {
+            AccessibilityNodeInfo node=queue.remove();
+            if (node.getPackageName()!=null && Platform.identify(node.getPackageName())!=platform) continue;
             if (node.isVisibleToUser()) {
-                String id = name(node);
+                String id=name(node);
                 if (Swipe.panel(id)) return -1;
-                if (id.equals("clips_tab") && node.isSelected()) viewer = true;
-                if (pager(id) || id.equals("clips_viewer_root") ||
-                    id.equals("clips_viewer_video_layout") || id.equals("clips_viewer_container"))
-                    viewer = true;
-                like |= id.equals("clips_viewer_like_button");
-                comment |= id.equals("clips_viewer_comment_button");
-                if (like && comment) viewer = true;
+                if (platform==Platform.INSTAGRAM) {
+                    like |= id.equals("clips_viewer_like_button");
+                    comment |= id.equals("clips_viewer_comment_button");
+                    viewer |= (id.equals("clips_tab") && node.isSelected()) || (like && comment);
+                }
+                if (!structural) viewer |= platform.viewer(id);
+                else if (!screen.isEmpty()) {
+                    node.getBoundsInScreen(bounds);
+                    boolean full=bounds.height()>=screen.height()*.7 && bounds.width()>=screen.width()*.85;
+                    viewer |= full && platform.viewer(id);
+                    // When resource IDs are unavailable require a full pager, a scrubber
+                    // and a vertical stack of distinct actions. Never inspect labels.
+                    String kind=String.valueOf(node.getClassName());
+                    feed |= full && node.isScrollable() && !id.equals("list") &&
+                            (kind.contains("ViewPager") || kind.contains("RecyclerView"));
+                    seek |= (kind.endsWith("SeekBar") || id.equals("video_seek_bar")) &&
+                            bounds.width()>=screen.width()*.6 && bounds.centerY()>screen.top+screen.height()*.65;
+                    if (node.isClickable() && !bounds.isEmpty() && bounds.width()<screen.width()*.25 &&
+                            bounds.centerX()>screen.left+screen.width()*.8 &&
+                            bounds.centerY()>screen.centerY() && bounds.centerY()<screen.bottom) {
+                        int band=8*(bounds.centerY()-screen.centerY())/screen.height();
+                        controls |= 1<<band;
+                    }
+                }
             }
-            for (int i = 0; i < node.getChildCount() && queue.size() < budget; i++) {
-                AccessibilityNodeInfo child = node.getChild(i);
-                if (child != null) queue.add(child);
+            for (int i=0; i<node.getChildCount() && queue.size()<budget; i++) {
+                AccessibilityNodeInfo child=node.getChild(i);
+                if (child!=null) queue.add(child);
             }
         }
-        return viewer ? 1 : 0;
+        return viewer || (feed && seek && Integer.bitCount(controls)>=3) ? 1 : 0;
     }
 
     private void remind(String message) {

@@ -29,9 +29,9 @@ public final class RangeActivity extends Screen {
     }
 
     @Override String historyCsv(History source) { return source.slice(start,end).detailedCsv(); }
-    @Override String exportName() { return "reel-meter-"+start+"-to-"+end+".csv"; }
+    @Override String exportName() { return filePrefix()+start+"-to-"+end+".csv"; }
     @Override String exportFields() {
-        return "Recorded days from "+date(start)+" through "+date(end)+
+        return (source==null ? "" : source.label+" · ")+"Recorded days from "+date(start)+" through "+date(end)+
                 ", including daily totals, averages, hourly activity and swipe summaries where available.";
     }
 
@@ -61,8 +61,12 @@ public final class RangeActivity extends Screen {
         history = history.slice(start,end);
         LinearLayout header = box(page,true,0,0);
         icon(header,R.drawable.back,"Back",this::finish);
-        label(header,"Custom date range",22,INK,true);
+        label(header,source==null ? "Custom date range" : source.label,22,INK,true);
         LinearLayout panel = card();
+        if (source!=null) {
+            label(panel,"Custom date range  ·  Detected views",14,GREEN,true);
+            space(panel,12);
+        }
         LinearLayout dates = box(panel,true,0,0);
         dateButton(dates,"From",start,true);
         space(dates,8);
@@ -73,7 +77,7 @@ public final class RangeActivity extends Screen {
         label(panel,number(t.days)+" active out of "+number(span)+" days",14,MUTED,false);
         space(panel,12);
         LinearLayout top = box(panel,true,0,0);
-        metric(top,"Reels viewed",number(t.views));
+        metric(top,"Views",number(t.views));
         metric(top,"Screen time",duration(t.time));
         space(panel,12);
         LinearLayout mid = box(panel,true,0,0);
@@ -82,7 +86,7 @@ public final class RangeActivity extends Screen {
         space(panel,12);
         LinearLayout bottom = box(panel,true,0,0);
         metric(bottom,"Avg. per day",duration(t.time/span));
-        metric(bottom,"Avg. per Reel",t.views==0 ? "—" : duration(t.perReel()));
+        metric(bottom,"Avg. per view",t.views==0 ? "—" : duration(t.perReel()));
         if (t.days==0) {
             label(panel,"No recorded activity in this range.",14,MUTED,false);
             return;
@@ -104,7 +108,7 @@ public final class RangeActivity extends Screen {
         label(row,"Daily activity",19,INK,true).setLayoutParams(flex());
         if (offset>0) icon(row,R.drawable.prev,"Newer days",() -> { offset -= 7; daily(panel); });
         if (offset+7<days.size()) icon(row,R.drawable.next,"Older days",() -> { offset += 7; daily(panel); });
-        label(panel,"Recorded days only · Bars show Reel count",13,MUTED,false);
+        label(panel,"Recorded days only · Bars show view count",13,MUTED,false);
         long max = history.day(history.peak(History.Metric.VIEWS)).views;
         for (int i=offset; i<Math.min(offset+7,days.size()); i++) {
             LocalDate d = days.get(i);

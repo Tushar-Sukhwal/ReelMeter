@@ -139,7 +139,7 @@ public class DashboardTest {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity app = controller.get();
             sample(app);
-            assertNotNull(find(app.page,"Hourly data starts with v1.4. Watch Reels to fill this chart."));
+            assertNotNull(find(app.page,"Hourly data starts with v1.4. Watch short videos to fill this chart."));
             Patterns p = new Patterns();
             for (int hour=0; hour<24; hour++) {
                 int n = hour<7 ? 0 : hour==21 ? 19 : (hour*7)%11;
@@ -177,7 +177,7 @@ public class DashboardTest {
             render(app,360,"monthly");
             LocalDate day = app.today;
             History.Totals t = app.history.day(day);
-            String description = app.date(day)+", "+t.views+" Reels  ·  "+app.duration(t.time)+"  ·  3 sessions";
+            String description = app.date(day)+", "+t.views+" views  ·  "+app.duration(t.time)+"  ·  3 sessions";
             find(app.page,description).performClick();
             AlertDialog detail = ShadowAlertDialog.getLatestAlertDialog();
             assertNotNull(find(detail.getWindow().getDecorView(),app.number(t.views)));
@@ -438,6 +438,137 @@ public class DashboardTest {
             try (FileOutputStream stream=new FileOutputStream(file)) {
                 assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,stream));
             }
+        }
+    }
+
+
+    @Test public void combinedDashboardAndFilteredExports() throws Exception {
+        Platform ig=Platform.INSTAGRAM, yt=Platform.YOUTUBE, fb=Platform.FACEBOOK, tt=Platform.TIKTOK;
+        Intent report, range;
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            enable(app);
+            var prefs=app.stats.prefs;
+            assertArrayEquals(new String[]{"com.instagram.android"},Platform.allowed(prefs));
+            app.stats.add(app.today.minusDays(2),30000,4,1,30000);
+            app.stats.add(app.today,150000,19,2,90000);
+            app.stats.correct(app.today,20);
+            app.stats.platform=yt;
+            Patterns details=new Patterns();
+            details.observe(43200000,0,true,-1);
+            app.stats.save(app.today,258000,22,2,150000,details);
+            app.stats.add(app.today.minusDays(1),90000,8,1,90000);
+            app.stats.platform=ig;
+            app.stats.add(app.today,87000,7,1,87000);
+            app.stats.platform=fb;
+            app.stats.add(app.today,45000,5,1,45000);
+            app.stats.platform=tt;
+            app.stats.add(app.today,63000,6,1,63000);
+            prefs.edit().putInt(yt.prefix+Goals.COUNT,20).putInt(ig.prefix+Goals.COUNT,20)
+                    .putInt(yt.prefix+Goals.MINUTES,15).putBoolean(yt.toggle,true)
+                    .putBoolean(tt.toggle,true).putBoolean(fb.toggle,true).apply();
+            app.refresh();
+            assertEquals(60,app.history.day(app.today).views);
+            assertEquals(603000,app.history.day(app.today).time);
+            assertEquals(30,ig.history(prefs.getAll()).all.views);
+            assertEquals(0,ig.history(prefs.getAll()).day(app.today.minusDays(1)).views);
+            assertEquals(30,yt.history(prefs.getAll()).all.views);
+            assertEquals(1,yt.history(prefs.getAll()).details(app.today).views(12));
+            assertEquals(5,fb.history(prefs.getAll()).all.views);
+            assertEquals(6,tt.history(prefs.getAll()).all.views);
+            assertTrue(new Goals(prefs,yt,app.today).due(prefs,app.today,22,0));
+            assertFalse(new Goals(prefs,yt,app.today).due(prefs,app.today,22,0));
+            assertTrue(new Goals(prefs,ig,app.today).due(prefs,app.today,26,0));
+            assertNotNull(find(app.page,"By app"));
+            assertNotNull(find(app.page,"Manual correction  ·  +1 view"));
+            render(app,390,"multi");
+            preview(app.page,390,"combined",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
+            var backup=Backup.read(new java.io.ByteArrayInputStream(Backup.create(prefs.getAll())));
+            prefs.edit().clear().putBoolean(ig.toggle,false).apply();
+            backup.replace(prefs);
+            assertFalse(Platform.any(prefs));
+            assertEquals("dev.reelmeter.disabled",Platform.allowed(prefs)[0]);
+            assertEquals(20,prefs.getInt(yt.prefix+Goals.COUNT,0));
+            assertEquals(30,yt.history(prefs.getAll()).all.views);
+            assertEquals(30,ig.history(prefs.getAll()).all.views);
+            assertEquals(72,new History(prefs.getAll()).all.views);
+            assertEquals(1,yt.history(prefs.getAll()).details(app.today).views(12));
+        }
+        try (var controller=Robolectric.buildActivity(PlatformsActivity.class).setup()) {
+            PlatformsActivity app=controller.get();
+            for (Platform p : Platform.values()) find(app.page,p.label).performClick();
+            assertTrue(Platform.YOUTUBE.enabled(app.stats.prefs));
+            assertEquals(5,Platform.allowed(app.stats.prefs).length);
+            app.refresh();
+            render(app,390,"apps-all");
+            preview(app.page,390,"apps",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
+            View youtube=app.page.getChildAt(3);
+            find(youtube,"Reports").performClick();
+            report=shadowOf(app).getNextStartedActivity();
+            find(youtube,"Dates & CSV").performClick();
+            range=shadowOf(app).getNextStartedActivity();
+        }
+        try (var controller=Robolectric.buildActivity(ReportsActivity.class,report).setup()) {
+            ReportsActivity app=controller.get();
+            assertEquals(yt,app.source);
+            assertEquals(30,app.history.all.views);
+            render(app,390,"yt-report");
+            preview(app.page,390,"shorts",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
+        }
+        try (var controller=Robolectric.buildActivity(RangeActivity.class,range).setup()) {
+            RangeActivity app=controller.get();
+            assertEquals(yt,app.source);
+            assertTrue(app.exportName().startsWith("reel-meter-yt-"));
+            assertEquals(30,app.history.all.views);
+            assertTrue(app.historyCsv(app.snapshot()).contains(app.today+",22,258000,"));
+            assertFalse(app.historyCsv(app.snapshot()).contains(app.today+",60,"));
+        }
+    }
+
+    @Test public void legacyBackupIsInstagramOnly() throws Exception {
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        java.io.DataOutputStream out=new java.io.DataOutputStream(bytes);
+        out.writeInt(0x524d4201);
+        out.writeInt(1);
+        out.writeLong(20000);
+        for(long n : new long[]{5,30000,1,30000}) out.writeLong(n);
+        out.writeUTF("0,".repeat(50)+"0");
+        out.writeUTF("");
+        java.util.zip.CRC32 crc=new java.util.zip.CRC32();
+        crc.update(bytes.toByteArray());
+        out.writeLong(crc.getValue());
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            Backup.read(new java.io.ByteArrayInputStream(bytes.toByteArray())).replace(app.stats.prefs);
+            assertEquals(5,Platform.INSTAGRAM.history(app.stats.prefs.getAll()).all.views);
+            assertEquals(0,Platform.YOUTUBE.history(app.stats.prefs.getAll()).all.days);
+        }
+    }
+
+
+    @Test public void versionAndContactOpenOnlyPublicLinks() throws Exception {
+        try (var controller=Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity app=controller.get();
+            assertNotNull(find(app.page,"About Reel Meter"));
+            assertNotNull(find(app.page,"v"+BuildConfig.VERSION_NAME+"  ›"));
+        }
+        try (var controller=Robolectric.buildActivity(AboutActivity.class).setup()) {
+            AboutActivity app=controller.get();
+            assertNotNull(find(app.page,"Version "+BuildConfig.VERSION_NAME+"  ·  Build "+BuildConfig.VERSION_CODE));
+            assertNotNull(find(app.page,"Tushar Sukhwal"));
+            app.stats.add(app.today,12345,4,1,12345);
+            render(app,390,"about");
+            preview(app.page,390,"about",0,app.page.getHeight(),2);
+            find(app.page,"Contact via GitHub Issues").performClick();
+            Intent contact=shadowOf(app).getNextStartedActivity();
+            assertEquals(Intent.ACTION_VIEW,contact.getAction());
+            assertEquals("https://github.com/Tushar-Sukhwal/ReelMeter/issues",contact.getDataString());
+            assertNull(contact.getExtras());
+            assertNull(contact.getClipData());
+            ((View)find(app.page,"Release notes").getParent()).performClick();
+            Intent notes=shadowOf(app).getNextStartedActivity();
+            assertEquals(AboutActivity.REPO+"/releases/tag/v"+BuildConfig.VERSION_NAME,notes.getDataString());
+            assertNull(notes.getExtras());
         }
     }
 

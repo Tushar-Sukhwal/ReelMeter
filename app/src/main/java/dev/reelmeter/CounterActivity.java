@@ -14,7 +14,7 @@ public final class CounterActivity extends Screen {
         label(header,"Counter & limits",23,INK,true);
         LinearLayout panel = card();
         toggle(panel,"Show floating counter",Stats.OVERLAY,true);
-        toggle(panel,"Only in Reels",Badge.ONLY,true);
+        toggle(panel,"Only in short videos",Badge.ONLY,true);
         toggle(panel,"Snap to screen edge",Badge.SNAP,true);
         toggle(panel,"Lock position",Badge.LOCK,false);
         label(panel,"Hold and drag the badge to move it. Lock it to let touches pass through. It can take two seconds to hide after switching apps.",14,MUTED,false);
@@ -41,8 +41,8 @@ public final class CounterActivity extends Screen {
         toggle(look,"Daily progress ring","ring",false);
         LinearLayout limits = card();
         title(limits,"Gentle reminders");
-        label(limits,"Set either or both limits. The badge turns orange at 80% and red at 100%. Daily goal shows the closer limit. Reminders never block Instagram.",14,MUTED,false);
-        limit(limits,"Reels per day",Goals.COUNT,99999);
+        label(limits,"Set either or both limits. The badge turns orange at 80% and red at 100%. Daily goal shows the closer limit. These daily limits combine all tracked apps.",14,MUTED,false);
+        limit(limits,"Views per day",Goals.COUNT,99999);
         limit(limits,"Minutes per day",Goals.MINUTES,1440);
         limit(limits,"Break every (minutes)",Goals.BREAK,1440);
         toggle(limits,"Vibrate on reminders","vibrate",false);

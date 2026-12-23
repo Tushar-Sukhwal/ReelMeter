@@ -26,7 +26,7 @@ public final class WellbeingActivity extends Screen {
         label(hero,"Consecutive recorded days through yesterday within your current limits.",14,WHITE,false);
         LinearLayout targets=card();
         title(targets,"Daily limits");
-        limit(targets,"Reels",Goals.COUNT,99999);
+        limit(targets,"Views",Goals.COUNT,99999);
         limit(targets,"Minutes",Goals.MINUTES,1440);
         History.Totals recent=history.between(today.minusDays(14),today.minusDays(1));
         if (recent.days>0 && recent.time>0) {
@@ -38,7 +38,7 @@ public final class WellbeingActivity extends Screen {
             });
         }
         toggle(targets,"Separate weekend limits","weekend",false);
-        limit(targets,"Weekend Reels","weekCount",99999);
+        limit(targets,"Weekend views","weekCount",99999);
         limit(targets,"Weekend minutes","weekMinutes",1440);
         label(targets,"When enabled, these replace the daily limits on Saturday and Sunday. Off means unlimited.",14,MUTED,false);
         LinearLayout focus=card();

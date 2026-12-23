@@ -25,6 +25,7 @@ public class MovementTest {
         AccessibilityNodeInfo node = new AccessibilityNodeInfo();
         node.setBoundsInScreen(new Rect(0,0,1080,2400));
         node.setViewIdResourceName("com.instagram.android:id/" + id);
+        node.setPackageName("com.instagram.android");
         node.setClassName("androidx.recyclerview.widget.RecyclerView");
         return node;
     }
@@ -69,5 +70,54 @@ public class MovementTest {
         assertEquals(2,views);
         scroll(1200,"list",-1,0,750);
         assertEquals(3,views);
+    }
+
+    @Test public void viewerRequiresAppSpecificSignals() {
+        AccessibilityNodeInfo root=node("reel_recycler");
+        assertEquals(0,MeterService.viewer(root,Platform.YOUTUBE));
+        root.setVisibleToUser(true);
+        assertEquals(0,MeterService.viewer(root,Platform.YOUTUBE));
+        root.setPackageName("com.google.android.youtube");
+        assertEquals(1,MeterService.viewer(root,Platform.YOUTUBE));
+        assertEquals(0,MeterService.viewer(root,Platform.INSTAGRAM));
+        root.setPackageName("com.zhiliaoapp.musically");
+        root.setViewIdResourceName("id/player_view");
+        assertEquals(1,MeterService.viewer(root,Platform.TIKTOK));
+        assertEquals(0,MeterService.viewer(root,Platform.YOUTUBE));
+        root.setPackageName("com.facebook.katana");
+        root.setViewIdResourceName("id/reels_viewer_container");
+        assertEquals(1,MeterService.viewer(root,Platform.FACEBOOK));
+        root.setViewIdResourceName("id/list");
+        root.setScrollable(true);
+        for (Platform platform : Platform.values()) assertEquals(0,MeterService.viewer(root,platform));
+        root.setViewIdResourceName("id/comment_list");
+        assertEquals(-1,MeterService.viewer(root,Platform.FACEBOOK));
+        assertEquals(null,Platform.identify("com.google.android.youtube.fake"));
+        assertEquals(Platform.TIKTOK,Platform.identify("com.ss.android.ugc.trill"));
+    }
+
+    @Test public void switchingAppsFlushesPendingSessions() {
+        var controller=org.robolectric.Robolectric.buildService(MeterService.class).create();
+        MeterService service=controller.get();
+        service.onServiceConnected();
+        try {
+            Counter active=org.robolectric.util.ReflectionHelpers.getField(service,"counter");
+            Stats stats=org.robolectric.util.ReflectionHelpers.getField(service,"stats");
+            active.observe(day,0,0,0);
+            active.observe(day,1000,1,500);
+            service.switchTo(Platform.YOUTUBE);
+            assertEquals(0,active.sessionViews());
+            assertEquals(2,stats.detected(Platform.INSTAGRAM,day,"views"));
+            active.observe(day,1200,0,0);
+            active.observe(day,2700,0,0);
+            service.switchTo(Platform.INSTAGRAM);
+            assertEquals(1,stats.detected(Platform.YOUTUBE,day,"views"));
+            assertEquals(1500,stats.detected(Platform.YOUTUBE,day,"time"));
+            assertEquals(1000,stats.detected(Platform.INSTAGRAM,day,"time"));
+            assertEquals(2,stats.get(day,"sessions"));
+            assertEquals(3,stats.views(day));
+        } finally {
+            controller.destroy();
+        }
     }
 }

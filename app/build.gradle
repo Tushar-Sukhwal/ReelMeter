@@ -3,13 +3,15 @@ plugins { id 'com.android.application' version '8.10.1' }
 android {
     namespace 'dev.reelmeter'
     compileSdk 35
+    buildFeatures { buildConfig = true }
+
     testOptions { unitTests.includeAndroidResources = true }
     defaultConfig {
         applicationId 'dev.reelmeter'
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName '1.9'
+        versionCode 11
+        versionName '2.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

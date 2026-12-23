@@ -6,13 +6,17 @@ enum Widget {
     TODAY("Today"), TOTALS("All-time totals"), HEATMAP("Activity heatmap"),
     TREND("Trends"), SESSIONS("Session details"), WEEKDAYS("By weekday"),
     RECORDS("Busiest days"), HOURS("Hourly activity"), SWIPES("Swipe habits"),
-    COMPARISON("Week over week"), OUTLOOK("Yearly estimate");
+    COMPARISON("Week over week"), OUTLOOK("Yearly estimate"), APPS("By app");
 
     final String label;
     Widget(String label) { this.label = label; }
     static java.util.List<Widget> ordered(SharedPreferences prefs) {
         java.util.List<Widget> result=new java.util.ArrayList<>(java.util.Arrays.asList(values()));
         result.sort(java.util.Comparator.comparingInt(w -> prefs.getInt("rank"+w.name(),w.ordinal())));
+        if (!prefs.contains("rankAPPS")) {
+            result.remove(APPS);
+            result.add(result.indexOf(TOTALS)+1,APPS);
+        }
         return result;
     }
 

@@ -27,7 +27,7 @@ final class ReportImage {
         ink.setColor(lime);
         ink.setTypeface(Typeface.DEFAULT_BOLD);
         ink.setTextSize(112);
-        String total=ui.number(t.views)+(t.views==1 ? " Reel" : " Reels");
+        String total=ui.number(t.views)+(t.views==1 ? " view" : " views");
         if (ink.measureText(total)>920) ink.setTextSize(112*920/ink.measureText(total));
         c.drawText(total,76,405,ink);
         ink.setColor(0xffffffff);
@@ -36,7 +36,7 @@ final class ReportImage {
         ink.setTextSize(36);
         ink.setTypeface(Typeface.DEFAULT);
         ink.setColor(pale);
-        c.drawText(ui.number(t.sessions)+" sessions   ·   "+ui.duration(t.perReel())+" per Reel",78,565,ink);
+        c.drawText(ui.number(t.sessions)+" sessions   ·   "+ui.duration(t.perReel())+" per view",78,565,ink);
         long max=Math.max(1,selected.day(selected.peak(History.Metric.VIEWS)).views);
         ink.setTextAlign(Paint.Align.CENTER);
         for(int i=0;i<7;i++) {
@@ -54,7 +54,7 @@ final class ReportImage {
         }
         ink.setTextSize(28);
         ink.setColor(pale);
-        c.drawText("Daily views  •  On-device estimates",540,1145,ink);
+        c.drawText((ui.source==null ? "Daily views" : ui.source.label)+"  •  On-device estimates",540,1145,ink);
         return result;
     }
 }

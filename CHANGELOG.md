@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [2.0](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v2.0)
+
+- Open **Settings → Apps & limits** to opt in to YouTube Shorts, Facebook Reels or TikTok. Instagram Reels remains the default. Each tracker has its own daily view and time reminders.
+- See today’s breakdown by app, combined totals, per-app reports and filtered CSV exports. Corrections adjust the combined count and leave individual detections intact.
+- **Settings → About Reel Meter** shows the installed version and build, developer contact via public GitHub Issues, release notes and source code. Links open externally without attaching usage data.
+- Install over a previous signed version to keep your history. Earlier activity is attributed to Instagram. Restoring a backup keeps the apps selected on this phone. Backups made by v2.0 require v2.0 or newer.
+- New trackers are experimental. App layouts and accessibility events vary, so counts may be missed or duplicated. Previews use synthetic data. Tested with simulated Android screens and events. Live app accuracy and battery impact still need device testing.
+
 ## [1.9](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.9)
 
 - Drag dashboard sections into your preferred order, or tap a handle to move one to the top. Try AMOLED black or Android 12+ system accents.

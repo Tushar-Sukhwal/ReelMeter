@@ -44,6 +44,8 @@ public final class SettingsActivity extends Screen {
                 startActivity(new Intent(this,WellbeingActivity.class)));
         button(appearance,"Reports & insights",MINT,GREEN,() ->
                 startActivity(new Intent(this,ReportsActivity.class)));
+        option(appearance,"About Reel Meter","v"+BuildConfig.VERSION_NAME,() ->
+                startActivity(new Intent(this,AboutActivity.class)));
         LinearLayout widgets = card();
         title(widgets,"Dashboard widgets");
         label(widgets,"Choose what appears on Home. Hiding a widget keeps its history.",14,MUTED,false);
@@ -86,7 +88,8 @@ public final class SettingsActivity extends Screen {
         button(launcher,"Add Daily goal widget",MINT,GREEN,() -> pin(new android.content.ComponentName(this,HomeWidget.Goal.class)));
         button(launcher,"Add Screen time widget",MINT,GREEN,() -> pin(new android.content.ComponentName(this,HomeWidget.Time.class)));
         LinearLayout options = card();
-        title(options,"While using Instagram");
+        title(options,"Tracking");
+        button(options,"Apps & limits",GREEN,WHITE,this::openPlatforms);
 
         button(options,"Diagnostics & corrections",MINT,GREEN,() ->
                 startActivity(new Intent(this,DiagnosticsActivity.class)));
@@ -119,13 +122,14 @@ public final class SettingsActivity extends Screen {
                 MeterService.dashboardOpened();
                 battery.clear();
                 stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).apply();
+                MeterService.updateFilter();
                 HomeWidget.refresh(this);
                 if (dark) recreate(); else refresh();
             }).show());
 
         LinearLayout about = card();
         title(about,"How it works");
-        label(about,"Each detected Reel counts immediately, including quick skips. Returning to the same position in a session adds time without another view. Paused video can add time. Leaving the viewer ends a session. Instagram updates can affect detection.\n\nAndroid Accessibility can read screen content. " + getString(R.string.disclosure),14,MUTED,false);
+        label(about,"Each detected short video counts immediately, including quick skips. Returning to the same position in a session adds time without another view. Paused video can add time. Leaving the viewer ends a session. App updates can affect detection.\n\nAndroid Accessibility can read screen content. " + getString(R.string.disclosure),14,MUTED,false);
         button(about,"Accessibility settings",SOFT,GREEN,() ->
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     }

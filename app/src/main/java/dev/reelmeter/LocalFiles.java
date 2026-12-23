@@ -120,7 +120,7 @@ final class LocalFiles {
         if (app.isFinishing() || app.isDestroyed()) return;
         AlertDialog dialog = new AlertDialog.Builder(app).setTitle("Replace saved history?")
                 .setMessage("Replace "+app.history.all.days+" recorded days with "+file.days+
-                        " days from this backup? This also replaces appearance, dashboard choices and limits. It keeps your current pause state and battery log. This cannot be undone.")
+                        " days from this backup? This also replaces appearance, dashboard choices and limits. It keeps your selected apps, current pause state and battery log. This cannot be undone.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w) -> {
                     MeterService.dashboardOpened();
                     file.replace(app.stats.prefs);

@@ -29,6 +29,17 @@ abstract class Screen extends Activity {
     Stats stats;
     BatteryLog battery;
     History history;
+    Platform source;
+
+    final History snapshot() {
+        java.util.Map<String,?> values=stats.prefs.getAll();
+        return source==null ? new History(values) : source.history(values);
+    }
+
+    final String filePrefix() { return "reel-meter-"+(source==null ? "" : source.id+"-"); }
+
+    final void openPlatforms() { startActivity(new Intent(this,PlatformsActivity.class)); }
+
     LinearLayout page;
     ScrollView scroll;
     LocalDate today;
@@ -66,6 +77,8 @@ abstract class Screen extends Activity {
         if (dark) setTheme(R.style.Dark);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if (this instanceof ReportsActivity || this instanceof RangeActivity)
+            source=Platform.byId(getIntent().getStringExtra("source"));
         stats = new Stats(this);
         battery = new BatteryLog(this);
         scroll = new ScrollView(this);
@@ -91,7 +104,7 @@ abstract class Screen extends Activity {
     final void refresh() {
         MeterService.dashboardOpened();
         today = LocalDate.now();
-        history = new History(stats.prefs.getAll());
+        history=snapshot();
         page.removeAllViews();
         render();
     }
@@ -208,6 +221,10 @@ abstract class Screen extends Activity {
         toggle.setOnCheckedChangeListener((v,on) -> {
             MeterService.dashboardOpened();
             stats.prefs.edit().putBoolean(key,on).apply();
+            if (key.startsWith("track_")) {
+                MeterService.updateFilter();
+                HomeWidget.refresh(this);
+            }
             if ("dark".equals(key) || "black".equals(key) || "dynamic".equals(key)) recreate();
         });
         parent.addView(toggle,FILL,WRAP);
@@ -216,7 +233,7 @@ abstract class Screen extends Activity {
     String historyCsv(History source) { return source.csv(); }
     String exportName() { return "reel-meter-history.csv"; }
     String exportFields() {
-        return "The CSV contains every recorded date, Reel count, screen time, session count, longest session and averages. It reveals viewing habits.";
+        return "The CSV contains every recorded date, view count, screen time, session count, longest session and averages. It reveals viewing habits.";
     }
 
     void export(int kind) {
@@ -249,7 +266,7 @@ abstract class Screen extends Activity {
                 data == null || data.getData() == null) return;
         android.net.Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) return;
-        String text = request == HISTORY ? historyCsv(new History(stats.prefs.getAll())) : battery.csv();
+        String text = request == HISTORY ? historyCsv(snapshot()) : battery.csv();
         new Thread(() -> {
             try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
                 if (out == null) throw new IOException();

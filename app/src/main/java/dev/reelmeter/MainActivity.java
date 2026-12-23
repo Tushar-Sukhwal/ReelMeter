@@ -48,8 +48,10 @@ public final class MainActivity extends Screen {
         int shown = 0;
         for (Widget widget : Widget.ordered(stats.prefs)) {
             if (!widget.visible(stats.prefs)) continue;
+            if (widget==Widget.APPS && !Platform.multiple(stats.prefs)) continue;
             shown++;
             switch (widget) {
+                case APPS: PlatformsActivity.breakdown(this,card()); break;
                 case TODAY: todayCard(); break;
                 case TOTALS: totals(); break;
                 case HEATMAP: charts.calendar(card(),calendarPage); break;
@@ -70,6 +72,7 @@ public final class MainActivity extends Screen {
         }
         button(page,"Weekly, monthly & annual reports",GREEN,WHITE,() ->
                 startActivity(new Intent(this,ReportsActivity.class)));
+        button(page,"Apps & limits",MINT,GREEN,this::openPlatforms);
         button(page,"Customize dashboard",MINT,GREEN,this::openSettings);
     }
 
@@ -102,6 +105,10 @@ public final class MainActivity extends Screen {
 
     private void tracking(LinearLayout row, boolean dark) {
         boolean paused = stats.prefs.getBoolean(Stats.PAUSED,false);
+        if (!Platform.any(stats.prefs)) {
+            button(row,"Choose apps to track",MINT,GREEN,this::openPlatforms);
+            return;
+        }
         label(row,paused ? "●  Paused" : "●  Tracking",14,dark ? MINT : GREEN,true)
                 .setLayoutParams(flex());
         TextView control = label(row,paused ? "Resume" : "Pause",14,dark ? WHITE : GREEN,true);
@@ -111,6 +118,7 @@ public final class MainActivity extends Screen {
         action(control,dark ? 0xff26564e : MINT,22,() -> {
             MeterService.dashboardOpened();
             stats.prefs.edit().putBoolean(Stats.PAUSED,!paused).apply();
+            MeterService.updateFilter();
             HomeWidget.refresh(this);
             refresh();
         });
@@ -120,13 +128,13 @@ public final class MainActivity extends Screen {
         Totals t = history.day(today);
         LinearLayout hero = box(page,false,INK,18);
         LinearLayout row = box(hero,true,0,0);
-        label(row,"Today",21,WHITE,true).setLayoutParams(flex());
+        label(row,Platform.multiple(stats.prefs) ? "All apps" : "Today",21,WHITE,true).setLayoutParams(flex());
         label(row,today.format(DateTimeFormatter.ofPattern("EEE, d MMM")),14,MINT,false);
         space(hero,14);
         LinearLayout values = box(hero,true,0,0);
         LinearLayout count = box(values,false,0,0);
         label(count,number(t.views),36,LIME,true);
-        label(count,"Reels viewed",14,MINT,false);
+        label(count,"Videos viewed",14,MINT,false);
         LinearLayout time = box(values,false,0,0);
         label(time,duration(t.time),27,WHITE,true);
         label(time,"Screen time",14,MINT,false);
@@ -156,7 +164,7 @@ public final class MainActivity extends Screen {
             label(header,"Since " + date(history.first()),13,MUTED,false);
         space(panel,12);
         LinearLayout top = box(panel,true,0,0);
-        metric(top,"Reels viewed",number(all.views));
+        metric(top,"Videos viewed",number(all.views));
         metric(top,"Screen time",duration(all.time));
         space(panel,12);
         LinearLayout bottom = box(panel,true,0,0);
@@ -185,12 +193,12 @@ public final class MainActivity extends Screen {
         space(panel,12);
         LinearLayout middle = box(panel,true,0,0);
         metric(middle,"Avg. session",t.sessions == 0 ? "—" : duration(t.perSession()));
-        metric(middle,"Reels per session",t.sessions == 0 ? "—" :
+        metric(middle,"Views per session",t.sessions == 0 ? "—" :
                 String.format(Locale.getDefault(),"%.1f",(double)t.views/t.sessions));
         space(panel,12);
         LinearLayout bottom = box(panel,true,0,0);
-        metric(bottom,"Avg. per Reel",t.views == 0 ? "—" : duration(t.perReel()));
-        metric(bottom,"Reels per minute",t.time == 0 ? "—" :
+        metric(bottom,"Avg. per view",t.views == 0 ? "—" : duration(t.perReel()));
+        metric(bottom,"Views per minute",t.time == 0 ? "—" :
                 String.format(Locale.getDefault(),"%.1f",60000.0*t.views/t.time));
     }
 
@@ -201,7 +209,7 @@ public final class MainActivity extends Screen {
             label(panel,"Your first recorded day will appear here.",14,MUTED,false);
             return;
         }
-        String[] labels = {"Most Reels","Most time","Most sessions"};
+        String[] labels = {"Most views","Most time","Most sessions"};
         for (Metric m : Metric.values()) {
             LocalDate day = history.peak(m);
             Totals totals = history.day(day);
@@ -221,10 +229,10 @@ public final class MainActivity extends Screen {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(22),dp(16),dp(22),dp(4));
-        if (t.days == 0) label(panel,"No Reels recorded for this period.",16,MUTED,false);
+        if (t.days == 0) label(panel,"No views recorded for this period.",16,MUTED,false);
         else {
             LinearLayout row = box(panel,true,0,0);
-            metric(row,"Reels viewed",number(t.views));
+            metric(row,"Videos viewed",number(t.views));
             metric(row,"Screen time",duration(t.time));
             space(panel,14);
             sessionGrid(panel,t);

@@ -3,7 +3,7 @@ package dev.reelmeter;
 // Only accept transitions from the Reels pager or a demonstrably vertical full-screen list.
 final class Swipe {
     static boolean panel(String id) {
-        return id.contains("comment_list") || id.contains("comments_recycler")
+        return id.contains("comments_panel") || id.contains("engagement_panel") || id.contains("comment_list") || id.contains("comments_recycler")
                 || id.contains("comment_composer") || id.contains("comment_thread")
                 || id.contains("comment_edit_text") || id.contains("share_sheet")
                 || id.contains("share_to_direct") || id.contains("direct_share")

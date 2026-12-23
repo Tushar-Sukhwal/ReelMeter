@@ -9,7 +9,7 @@ import java.util.TreeMap;
 /** One snapshot of the existing daily preferences. No per-Reel records are needed. */
 final class History {
     enum Metric {
-        VIEWS("Reels"), TIME("Time"), SESSIONS("Sessions");
+        VIEWS("Views"), TIME("Time"), SESSIONS("Sessions");
         final String label;
         Metric(String label) { this.label = label; }
     }

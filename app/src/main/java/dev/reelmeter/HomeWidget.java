@@ -68,7 +68,7 @@ public class HomeWidget extends AppWidgetProvider {
         RemoteViews view = new RemoteViews(context.getPackageName(),R.layout.home_widget);
         String date = today.format(DateTimeFormatter.ofPattern("d MMM",Locale.getDefault()));
         view.setTextViewText(R.id.range,(week ? "7 days  ·  " : "Today  ·  ")+date);
-        view.setTextViewText(R.id.count,count+(count==1 ? " Reel" : " Reels"));
+        view.setTextViewText(R.id.count,count+(Platform.multiple(prefs) ? (count==1 ? " view" : " views") : (count==1 ? " Reel" : " Reels")));
         String time = ms>=3600000 ? ms/3600000+"h "+ms/60000%60+"m" : ms/60000+"m "+ms/1000%60+"s";
         view.setTextViewText(R.id.elapsed,time+(prefs.getBoolean(Stats.PAUSED,false) ? "  ·  Paused" : " on screen"));
         Intent intent = new Intent(context,MainActivity.class);

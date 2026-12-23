@@ -42,7 +42,7 @@ public final class DiagnosticsActivity extends Screen {
         if (elapsed>0) button(status,"Export diagnostics (.csv)",GREEN,WHITE,() -> export(BATTERY));
         LinearLayout edit=card();
         title(edit,"Correct a daily count");
-        label(edit,"Only the daily count changes. Detected activity, swipe timing and session data stay intact.",14,MUTED,false);
+        label(edit,"Only the combined daily count changes. Detected activity, swipe timing and session data stay intact.",14,MUTED,false);
         button(edit,date(selected),SOFT,GREEN,() -> new DatePickerDialog(this,(picker,y,m,d) -> {
             selected=LocalDate.of(y,m+1,d);
             refresh();
