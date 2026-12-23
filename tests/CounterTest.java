@@ -13,35 +13,60 @@ public class CounterTest {
         longest = Math.max(longest, streak);
     });
 
-    static void at(long ms) { c.observe(day,ms,-1,false); }
-    static void swipe(long ms, int page) { c.observe(day,ms,page,true); }
+    static void at(long ms) { c.observe(day,ms,-1,0); }
+    static void swipe(long ms, int page) { c.observe(day,ms,page,0); }
 
     public static void main(String[] args) {
         at(0);
-        swipe(400,1);
-        at(1399);
-        assert views == 0 && time == 0;
+        assert views == 1 && time == 0 && sessions == 1;
+        swipe(40,1);
+        swipe(80,2);
+        swipe(80,3);
+        swipe(90,3);
+        assert views == 4 && time == 90;
+        swipe(130,2);
+        swipe(160,1);
+        swipe(170,0);
+        swipe(200,1);
+        swipe(250,2);
+        swipe(290,3);
+        at(1100);
+        assert views == 4 && time == 1100 && sessions == 1;
+        swipe(1150,4);
         at(1400);
-        assert views == 1 && time == 1000;
-        swipe(1900,1);
-        swipe(2100,2);
-        swipe(2300,2);
-        at(3100);
-        assert views == 2 && time == 2700 && sessions == 1;
-        c.stop(); // lock, app switch, or pause
-        at(3200);
-        at(4200);
-        assert views == 3 && time == 3700 && sessions == 2;
+        assert views == 5 && time == 1400 && longest == 1400;
+
+        c.stop(); // a new viewer session can start at a nonzero index
+        swipe(1500,72);
+        swipe(1540,72);
+        swipe(1560,73);
+        swipe(1700,72);
+        assert views == 7 && sessions == 2 && time == 1600;
         at(100000);
-        assert time == 3700;
-        swipe(100200,-1);
-        swipe(100400,-1);
-        at(101200);
-        assert views == 4 && sessions == 3 && longest == 2700;
+        assert views == 8 && sessions == 3 && time == 1600;
+        c.observe(day,100200,-1,100);
+        c.observe(day,100215,-1,50); // same unnumbered burst
+        c.observe(day,100450,-1,-140); // back
+        c.observe(day,100700,-1,150); // forward to same page
+        assert views == 9 && time == 2300;
+        swipe(100735,1); // selected event following the delta
+        swipe(100790,2); // distinct index must count even in a burst
+        assert views == 10 && sessions == 3 && longest == 1400;
         day = day.plusDays(1);
-        at(101500);
+        swipe(101500,2);
         at(102500);
-        assert views == 5 && sessions == 4 && time == 5700;
-        System.out.println("Counter tests passed");
+        assert views == 11 && sessions == 4 && time == 3390;
+
+        // Reject horizontal and ambiguous nested lists, including a full-screen carousel.
+        assert !Swipe.accepted("carousel_view_pager",false,true,true,false,0,0);
+        assert !Swipe.accepted("",false,true,false,false,300,0);
+        assert !Swipe.accepted("",false,true,false,false,0,0);
+        assert !Swipe.accepted("",false,true,false,true,0,0);
+        assert !Swipe.accepted("clips_viewer_pager",true,true,false,false,-350,14);
+        assert !Swipe.accepted("",false,false,true,false,0,55);
+        assert Swipe.accepted("clips_viewer_pager",true,true,false,false,0,0);
+        assert Swipe.accepted("",false,true,true,false,0,0);
+        assert Swipe.accepted("",false,true,false,false,4,-300);
+        System.out.println("Fast swipe, revisit, carousel and session tests passed");
     }
 }

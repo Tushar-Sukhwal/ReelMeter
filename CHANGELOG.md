@@ -1,5 +1,14 @@
 # Reel Meter changelog
 
+## [1.2](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.2)
+
+- See today's activity and all-time totals. Tap the GitHub-style heatmap to inspect individual days. Darker greens mean more Reels, screen time or sessions.
+- Explore 7-day, 30-day and 12-month trends, session averages, weekday totals and busiest days. Show or hide any of seven cards in **Settings → Dashboard widgets**.
+- Export dated daily totals using the download icon on Home. The viewing-history CSV is separate from battery diagnostics. Save it locally and review it before sharing.
+- Count a detected Reel immediately, including quick skips. Returning to a previously counted position in the same session adds screen time without another view. Horizontal photo swipes and ambiguous nested lists are filtered out.
+
+Install over the signed v1.1 release to retain local history. Existing totals are unchanged. New counts depend on the page events Instagram exposes. Rapid unnumbered swipes can still merge. Tested with simulated Android events and sample data, without a live Instagram device.
+
 ## [1.1](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.1)
 
 - See today's estimated Reel count in a floating badge over Instagram. Taps pass through it. You can turn it off independently of tracking.

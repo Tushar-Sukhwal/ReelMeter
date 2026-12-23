@@ -2,6 +2,28 @@
 
 Personal Android 8.0+ app for estimating Instagram Reels use. It starts collecting after you enable the service. It cannot recover earlier activity.
 
+## Dashboard
+
+These Android UI previews use synthetic data.
+
+<p>
+  <img src="docs/v1.2/dashboard.png" width="30%" alt="Today, all-time totals and the activity heatmap"/>
+  <img src="docs/v1.2/trends.png" width="30%" alt="Weekly trend and session statistics"/>
+  <img src="docs/v1.2/settings.png" width="30%" alt="Seven dashboard visibility switches"/>
+</p>
+
+- **Today** shows estimated views and screen time. Tap it for details. **All time** covers every saved day, including data recorded before this update.
+- **Activity** displays 13 weeks per page, starting on Monday. Gray means no recorded activity. The four shades of green each cover a quarter of your highest daily value for the selected metric. Darker means more. Tap a date or use the arrows to browse earlier weeks.
+- **Trends** shows daily totals for the last 7 or 30 days, or monthly totals for the current month and previous 11. The current period is incomplete. Tap bars for details.
+- **Session details** includes average session length, longest session and Reels per minute. **By weekday** sums all recorded dates for each weekday. **Busiest days** uses the latest date in a tie.
+- Choose **Settings → Dashboard widgets** to hide cards. Your choices and chart filters persist locally. Hiding a card does not pause tracking or remove its data.
+
+## Export viewing history
+
+Tap the download icon on Home or choose **Settings → Your data → Export viewing history (.csv)**. Choose a local destination. The CSV contains one row per active day in ascending date order. Fields include the local date, Reel count, screen time, sessions, longest session, average time per Reel and average session length. Durations use whole milliseconds. The averages divide total time by total views or sessions.
+
+This file reveals dates and viewing habits. It contains no battery measurements, Instagram content or account identifiers. It never uploads automatically from Reel Meter. Synced folders may send your copy elsewhere. Deleting history inside the app does not remove exported copies.
+
 ## Try it
 
 Install the [latest signed APK](https://github.com/Tushar-Sukhwal/ReelMeter/releases/latest) on your phone. See the [changelog](CHANGELOG.md) for upgrade notes. Open Reel Meter, choose **Open Accessibility settings**, select **Reel Meter** and enable it. Android grants broad screen-reading access to accessibility services. Only enable this if you are comfortable with that access. Disable it in the same settings to revoke access.
@@ -11,15 +33,16 @@ Open Instagram and watch three full-screen Reels for about five seconds each. Re
 ## What is measured
 
 - Only events from com.instagram.android trigger tracking. Scroll events take priority. While Instagram is open, the tracker checks about every two seconds when the viewer, badge or log is active. It checks the package before traversing Instagram UI nodes. It uses visible view IDs, selected state, geometry and scroll indices. It does not extract captions, usernames, audio, images or video.
-- After one continuous second the view qualifies and its first second is included. Shorter skips are discarded. Identical page indices are grouped. When page numbers are unavailable a burst of scroll events is treated as one swipe.
+- A detected position counts immediately, even on a quick skip. Each position counts once within a continuous session. Returning to it still adds screen time. Reel Meter keeps only a temporary set of positions in memory. It does not identify individual videos.
+- When page numbers are unavailable, the tracker estimates movement from vertical direction and groups deltas less than 180 milliseconds apart. Ambiguous scrolls from other lists and sideways photo swipes are ignored. Missing events, reused positions or rapid unnumbered swipes can cause inaccurate counts.
 - Leaving the viewer, locking the phone, long observation gaps and local midnight reset the session. A Reel spanning midnight can count on both days. The average is tracked time divided by views.
-- This is visible screen time. Pauses, overlays and ads can count. Reopening or swiping back can count again. Instagram UI changes, unavailable accessibility IDs, scrolling inside the viewer and missing events can cause missed or extra counts. Validate on the intended phone and Instagram version before relying on the results.
+- This is visible screen time. Pauses, overlays and ads can count. Reopening the viewer starts a new session and can count the same video again. Instagram UI changes, unavailable accessibility IDs, scrolling inside the viewer and missing events can cause missed or extra counts. Validate on the intended phone and Instagram version before relying on the results.
 
 ## Floating count and battery log
 
-Scroll down to **While using Instagram**. Both features start enabled and can be turned off separately. The floating count includes unsaved views. It lets touches pass through and can remain visible for about two seconds after an app switch. Tracking pauses when you pause Reel Meter.
+Open **Settings → While using Instagram**. Both features start enabled and can be turned off separately. The floating count includes unsaved views. It lets touches pass through and can remain visible for about two seconds after an app switch. Tracking pauses when you pause Reel Meter.
 
-For a battery comparison, try two similar unplugged sessions with the same brightness, network and duration. Leave the battery log on and turn the badge off for one session. After each session open Reel Meter, select **Export battery log (.csv)** and choose a local folder such as Downloads. Clear the log between trials. For an independent baseline use Android's battery settings or ADB Batterystats with the accessibility service disabled, then enabled. The in-app log only runs with tracking enabled.
+For a battery comparison, try two similar unplugged sessions with the same brightness, network and duration. Leave the battery log on and turn the badge off for one session. After each session open Reel Meter, select **Settings → Your data → Export battery log (.csv)** and choose a local folder such as Downloads. Clear the log between trials. For an independent baseline use Android's battery settings or ADB Batterystats with the accessibility service disabled, then enabled. The in-app log only runs with tracking enabled.
 
 Each row covers up to about five minutes in Instagram, or a shorter interval ending on exit. The newest 512 rows are kept in chronological order. The export includes the following fields.
 
@@ -31,11 +54,11 @@ The log cannot isolate the app’s energy use. It omits wall-clock timestamps, d
 
 ## Data and build
 
-App-private SharedPreferences hold each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. The dashboard shows the latest seven days. No internet permission, analytics libraries or cloud backup. Only explicit CSV export writes outside app-private storage. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
+App-private SharedPreferences hold each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV export writes outside app-private storage. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
 
 Use JDK 17 or 21 and an Android SDK with platform 35 and build tools 35.0.0. Set ANDROID_HOME or configure the SDK in Android Studio. Gradle downloads build tools and plugins on first build. The app itself works offline.
 
     ./test.sh
-    ./gradlew :app:assembleDebug :app:lintDebug
+    ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 
-APK location is app/build/outputs/apk/debug/app-debug.apk. The plain Java tests simulate timing, page changes, interruptions, day boundaries, batched saves and CSV rotation. They do not exercise Instagram or the Android accessibility service.
+APK location is app/build/outputs/apk/debug/app-debug.apk. The plain Java tests simulate timing, page changes, interruptions, day boundaries, batched saves and CSV rotation. Robolectric tests exercise Android layouts, visibility settings, a simulated CSV destination and synthetic accessibility events. They generate sample images under app/build/test-previews. They do not exercise a live Instagram install.

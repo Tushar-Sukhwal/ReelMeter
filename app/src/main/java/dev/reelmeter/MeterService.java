@@ -94,7 +94,6 @@ public final class MeterService extends AccessibilityService {
         if (logging) battery.sample(now,false,overlay);
         AccessibilityNodeInfo source = event == null ? null : event.getSource();
         boolean knownPager = source != null && pager(name(source));
-        boolean moved = knownPager || fullPageScroll(root,source,event);
         // Reuse the last viewer classification during a scroll burst.
         if (event == null || now >= nextCheck || (knownPager && !watching)) {
             // On a static non-Reels screen only verify the foreground package.
@@ -110,9 +109,7 @@ public final class MeterService extends AccessibilityService {
         LocalDate day = LocalDate.now();
         if (logging && event != null) battery.scrolls++;
         if (watching) {
-            int page = !moved ? -1 : event.getEventType() == AccessibilityEvent.TYPE_VIEW_SELECTED
-                    ? event.getCurrentItemIndex() : event.getFromIndex();
-            counter.observe(day,now,page,moved);
+            record(counter,day,now,root,source,event);
             if (nextSave == 0) nextSave = now + 30_000;
             if (now >= nextSave) {
                 batch.flush();
@@ -127,18 +124,47 @@ public final class MeterService extends AccessibilityService {
             schedule(Math.max(1,nextCheck - SystemClock.elapsedRealtime()));
     }
 
-    private static boolean fullPageScroll(AccessibilityNodeInfo root, AccessibilityNodeInfo source,
-                                          AccessibilityEvent event) {
-        if (source == null) return false;
+    static void record(Counter counter, LocalDate day, long now, AccessibilityNodeInfo root,
+                       AccessibilityNodeInfo source, AccessibilityEvent event) {
+        int page = -1, dy = 0;
+        if (source != null && event != null) {
+            int dx = 0;
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                dx = event.getScrollDeltaX();
+                dy = event.getScrollDeltaY();
+                // Android uses -1 for missing scroll deltas.
+                if (dx == -1) dx = 0;
+                if (dy == -1) dy = 0;
+            }
+            if (reelMovement(root,source,event,dx,dy)) {
+                page = event.getEventType() == AccessibilityEvent.TYPE_VIEW_SELECTED
+                        ? event.getCurrentItemIndex() : event.getFromIndex();
+            } else {
+                dy = 0;
+            }
+        }
+        counter.observe(day,now,page,dy);
+    }
+
+    private static boolean reelMovement(AccessibilityNodeInfo root, AccessibilityNodeInfo source,
+                                        AccessibilityEvent event, int dx, int dy) {
+        String id = name(source);
+        boolean knownPager = pager(id);
         String type = String.valueOf(source.getClassName());
-        if (!type.contains("ViewPager") && !type.contains("RecyclerView") &&
-                !type.contains("ListView")) return false;
-        if (!type.contains("ViewPager") && event.getEventType() != AccessibilityEvent.TYPE_VIEW_SCROLLED)
-            return false;
+        boolean list = type.contains("ViewPager") || type.contains("RecyclerView") ||
+                type.contains("ListView");
+        if (!knownPager && !list) return false;
         Rect screen = new Rect(), area = new Rect();
         root.getBoundsInScreen(screen);
         source.getBoundsInScreen(area);
-        return area.height() >= screen.height() * .75 && area.width() >= screen.width() * .85;
+        boolean full = screen.height() > 0 && screen.width() > 0 &&
+                area.height() >= screen.height() * .75 && area.width() >= screen.width() * .85;
+        AccessibilityNodeInfo.CollectionInfo grid = source.getCollectionInfo();
+        boolean horizontal = (event.getMaxScrollX() > 0 && event.getMaxScrollY() <= 0)
+                || (grid != null && grid.getColumnCount() > 1 && grid.getRowCount() <= 1);
+        boolean vertical = (event.getMaxScrollY() > 0 && event.getMaxScrollX() <= 0)
+                || (grid != null && grid.getRowCount() > 1 && grid.getColumnCount() <= 1);
+        return Swipe.accepted(id,knownPager,full,vertical,horizontal,dx,dy);
     }
 
     private static String name(AccessibilityNodeInfo node) {

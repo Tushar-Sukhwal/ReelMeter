@@ -1,56 +1,70 @@
 package dev.reelmeter;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 // All times are monotonic. A gap in observations must never become watch time.
 final class Counter {
     interface Sink {
         void add(LocalDate day, long millis, int views, int sessions, long streak);
     }
+
     private final Sink sink;
+    // Only positions, never Reel identifiers or screen content. Cleared on session exit.
+    private final Set<Long> seen = new HashSet<>();
     private LocalDate day;
-    private long last, started, streak;
-    private boolean counted;
-    private int index = -1;
-    private long lastScroll = -1000;
+    private long last, streak;
+    private long position, origin;
+    private boolean indexed;
+    private long lastScroll;
 
     Counter(Sink sink) { this.sink = sink; }
 
     void stop() {
         day = null;
-        index = -1;
+        seen.clear();
+        indexed = false;
+        position = 0;
         lastScroll = -1000;
         streak = 0;
     }
 
-    void observe(LocalDate today, long now, int page, boolean scroll) {
-        if (!today.equals(day) || now - last > 3000) {
+    // page = -1 if no index is available. dy is the signed vertical scroll delta.
+    void observe(LocalDate today, long now, int page, int dy) {
+        boolean entering = !today.equals(day) || now - last > 3000;
+        if (entering) {
             stop();
             day = today;
-            last = started = now;
-            counted = false;
+            last = now;
         }
         long elapsed = now - last;
         last = now;
-        boolean newPage = false;
-        if (scroll) {
-            // Some Instagram versions omit page numbers. Group a burst into one swipe.
-            newPage = page >= 0 && index >= 0 ? page != index : now - lastScroll >= 650;
-            if (page >= 0) index = page;
-            lastScroll = now;
-        }
-        if (!counted && now - started >= 1000) {
-            long duration = now - started;
-            sink.add(day, duration, 1, streak == 0 ? 1 : 0, streak + duration);
-            streak += duration;
-            counted = true;
-        } else if (counted && elapsed > 0) {
-            streak += elapsed;
-            sink.add(day, elapsed, 0, 0, streak);
-        }
-        if (newPage) {
-            started = now;
-            counted = false;
+        streak += elapsed;
+        if (page >= 0 || dy != 0) move(now,page,dy,entering);
+        // Count on arrival, even if the next page arrives in the same millisecond.
+        // Time keeps accumulating when the user returns to a previously seen position.
+        boolean fresh = seen.add(position);
+        if (fresh || elapsed > 0)
+            sink.add(day,elapsed,fresh ? 1 : 0,entering ? 1 : 0,streak);
+    }
+
+    private void move(long now, int page, int dy, boolean entering) {
+        boolean burst = now - lastScroll < 180;
+        lastScroll = now;
+        if (page >= 0) {
+            // Indexed transitions are never debounced. Anchor a late first index to
+            // the current position if it follows a delta from the same gesture.
+            if (!indexed) {
+                if (!entering && !burst && (page > 0 || dy < 0))
+                    position += dy < 0 ? -1 : 1;
+                origin = position - page;
+                indexed = true;
+            }
+            position = origin + page;
+        } else if (!entering && !burst) {
+            // An unnumbered scroll may send many deltas during a single gesture.
+            position += Integer.signum(dy);
         }
     }
 }

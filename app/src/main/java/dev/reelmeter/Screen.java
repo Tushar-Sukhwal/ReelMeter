@@ -1,0 +1,199 @@
+package dev.reelmeter;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.*;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+abstract class Screen extends Activity {
+    static final int INK = 0xff103b34, GREEN = 0xff006959, MINT = 0xffdcf1e7,
+            LIME = 0xffcdfa82, WHITE = 0xffffffff, MUTED = 0xff526c65, SOFT = 0xffeff4f0;
+    static final int HISTORY = 12, BATTERY = 11;
+    static final int FILL = -1, WRAP = -2;
+    Stats stats;
+    BatteryLog battery;
+    History history;
+    LinearLayout page;
+    ScrollView scroll;
+    LocalDate today;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        stats = new Stats(this);
+        battery = new BatteryLog(this);
+        scroll = new ScrollView(this);
+        scroll.setFitsSystemWindows(true);
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(16),dp(10),dp(16),dp(36));
+        scroll.addView(page);
+        setContentView(scroll);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refresh();
+    }
+
+    final void refresh() {
+        MeterService.dashboardOpened();
+        today = LocalDate.now();
+        history = new History(stats.prefs.getAll());
+        page.removeAllViews();
+        render();
+    }
+
+    abstract void render();
+
+    int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+
+    GradientDrawable shape(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    void action(View v, int color, int radius, Runnable listener) {
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x336fac94),
+                shape(color,radius),shape(WHITE,radius)));
+        v.setOnClickListener(ignored -> listener.run());
+        v.setFocusable(true);
+    }
+
+    static LinearLayout.LayoutParams flex() {
+        return new LinearLayout.LayoutParams(0,WRAP,1);
+    }
+
+    void space(LinearLayout parent, int size) {
+        parent.addView(new Space(this),dp(size),dp(size));
+    }
+
+    LinearLayout box(LinearLayout parent, boolean row, int color, int padding) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(row ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        int p = dp(padding);
+        b.setPadding(p,p,p,p);
+        if (color != 0) b.setBackground(shape(color,20));
+        LinearLayout.LayoutParams lp = parent.getOrientation() == LinearLayout.HORIZONTAL
+                ? flex() : new LinearLayout.LayoutParams(FILL,WRAP);
+        if (parent == page && page.getChildCount()>0) lp.topMargin = dp(14);
+        parent.addView(b,lp);
+        return b;
+    }
+
+    LinearLayout card() { return box(page,false,WHITE,16); }
+
+    TextView label(LinearLayout parent, String text, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        parent.addView(t);
+        return t;
+    }
+
+    void title(LinearLayout parent, String text) { label(parent,text,19,INK,true); }
+
+    void icon(LinearLayout parent, int resource, String description, Runnable listener) {
+        ImageButton b = new ImageButton(this);
+        b.setImageResource(resource);
+        b.setContentDescription(description);
+        b.setTooltipText(description);
+        action(b,0,24,listener);
+        parent.addView(b,dp(48),dp(48));
+    }
+
+    void button(LinearLayout parent, String text, int bg, int fg, Runnable listener) {
+        Button b = new Button(this);
+        b.setAllCaps(false);
+        b.setText(text);
+        b.setTextColor(fg);
+        b.setTextSize(15);
+        b.setMinHeight(dp(48));
+        action(b,bg,14,listener);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(FILL,WRAP);
+        lp.topMargin = dp(10);
+        parent.addView(b,lp);
+    }
+
+    String duration(long ms) {
+        long sec = ms / 1000;
+        if (sec < 60) return sec + "s";
+        if (sec < 3600) return sec/60 + "m " + sec%60 + "s";
+        return number(sec/3600) + "h " + sec/60%60 + "m";
+    }
+
+    String number(long n) { return NumberFormat.getIntegerInstance().format(n); }
+
+    String date(LocalDate d) {
+        return d.format(DateTimeFormatter.ofPattern("d MMM yyyy",Locale.getDefault()));
+    }
+
+    void metric(LinearLayout row, String title, String value) {
+        LinearLayout cell = box(row,false,0,0);
+        label(cell,title,13,MUTED,false);
+        label(cell,value,20,INK,true);
+    }
+
+    void export(int kind) {
+        boolean usage = kind == HISTORY;
+        if (usage && history.all.days == 0) {
+            Toast.makeText(this,"No recorded days to export yet",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String fields = usage ? "The CSV contains every recorded date, Reel count, screen time, session count, longest session and averages. It reveals viewing habits."
+                : "The CSV includes interval lengths, phone charge, charging status, CPU time, screen checks, scroll events and badge status.";
+        new AlertDialog.Builder(this)
+            .setTitle(usage ? "Export viewing history?" : "Export battery log?")
+            .setMessage(fields + " Choose a local folder such as Downloads. Synced folders may upload the file.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Choose folder",(d,w) -> {
+                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
+                    .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                    .putExtra(Intent.EXTRA_TITLE,usage ? "reel-meter-history.csv" : "reel-meter-battery.csv");
+                try {
+                    startActivityForResult(save,kind);
+                } catch (android.content.ActivityNotFoundException e) {
+                    Toast.makeText(this,"No file picker available",Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request,result,data);
+        if ((request != HISTORY && request != BATTERY) || result != RESULT_OK ||
+                data == null || data.getData() == null) return;
+        android.net.Uri uri = data.getData();
+        if (!"content".equals(uri.getScheme())) return;
+        String text = request == HISTORY ? new History(stats.prefs.getAll()).csv() : battery.csv();
+        new Thread(() -> {
+            try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
+                if (out == null) throw new IOException();
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> Toast.makeText(this,"Could not save file",Toast.LENGTH_LONG).show());
+                return;
+            }
+            runOnUiThread(() -> Toast.makeText(this,"CSV saved",Toast.LENGTH_SHORT).show());
+        }).start();
+    }
+}

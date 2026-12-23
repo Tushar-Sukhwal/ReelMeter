@@ -17,16 +17,16 @@ public class StorageTest {
         });
         Counter counter = new Counter(batch);
         for (long t=0; t<=30_000; t+=2000)
-            counter.observe(day,t,-1,t == 6000);
+            counter.observe(day,t,-1,t == 6000 ? 100 : 0);
         assert stored[0] == 0 && batch.pending(day) == 2;
         batch.flush();
         batch.flush();
         assert stored[0] == 1 && stored[1] == 30_000 && stored[2] == 2;
         assert stored[3] == 1 && stored[4] == 30_000 && batch.pending(day) == 0;
-        counter.observe(day,32_000,-1,false);
-        counter.observe(day.plusDays(1),34_000,-1,false);
-        assert batch.pending(day.plusDays(1)) == 0;
-        counter.observe(day.plusDays(1),36_000,-1,false);
+        counter.observe(day,32_000,-1,0);
+        counter.observe(day.plusDays(1),34_000,-1,0);
+        assert batch.pending(day.plusDays(1)) == 1;
+        counter.observe(day.plusDays(1),36_000,-1,0);
         assert stored[0] == 2 && stored[4] == 32_000;
         batch.flush();
         assert stored[0] == 3 && stored[3] == 2 && stored[4] == 2000;

@@ -1,276 +1,229 @@
 package dev.reelmeter;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
-import android.view.WindowManager;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import android.view.View;
 import android.view.accessibility.AccessibilityManager;
-import android.widget.*;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-public final class MainActivity extends Activity {
-    private static final int INK = 0xff123b36, GREEN = 0xff006959, MINT = 0xffd9eee4,
-        LIME = 0xffcdfa82, WHITE = 0xffffffff, MUTED = 0xff506862;
-    private Stats stats;
-    private BatteryLog battery;
-    private static final int EXPORT = 11;
-    private LinearLayout page;
-    private LocalDate selected;
+import dev.reelmeter.History.Metric;
+import dev.reelmeter.History.Totals;
+
+public final class MainActivity extends Screen {
     private boolean enabled;
+    private int calendarPage;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        stats = new Stats(this);
-        battery = new BatteryLog(this);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20),dp(20),dp(20),dp(32));
-        scroll.addView(page);
-        setContentView(scroll);
+        if (state != null) calendarPage = state.getInt("calendarPage");
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        MeterService.dashboardOpened();
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("calendarPage",calendarPage);
+    }
+
+    @Override void render() {
         enabled = false;
         for (AccessibilityServiceInfo service : getSystemService(AccessibilityManager.class)
                 .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
             if (getPackageName().equals(service.getResolveInfo().serviceInfo.packageName)) enabled = true;
         }
-        render();
-    }
-
-    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
-
-    private void paint(View v, int color, int radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        v.setBackground(shape);
-    }
-
-    private LinearLayout box(LinearLayout parent, boolean row, int color, int padding) {
-        LinearLayout b = new LinearLayout(this);
-        b.setOrientation(row ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(padding),dp(padding),dp(padding),dp(padding));
-        if (color != 0) paint(b,color,22);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
-        if (parent.getOrientation() == LinearLayout.HORIZONTAL) {
-            lp.width = 0;
-            lp.weight = 1;
-        } else if (parent == page) lp.topMargin = dp(14);
-        parent.addView(b,lp);
-        return b;
-    }
-
-    private TextView label(LinearLayout parent, String text, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        parent.addView(t);
-        return t;
-    }
-
-    private void button(LinearLayout parent, String title, int bg, int fg, Runnable action) {
-        Button b = new Button(this);
-        b.setAllCaps(false);
-        b.setText(title);
-        b.setTextColor(fg);
-        b.setTextSize(15);
-        b.setMinHeight(dp(48));
-        paint(b,bg,16);
-        b.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
-        lp.topMargin = dp(10);
-        parent.addView(b,lp);
-    }
-
-    private String duration(long ms) {
-        long sec = ms / 1000;
-        if (sec < 60) return sec + "s";
-        if (sec < 3600) return sec/60 + "m " + sec%60 + "s";
-        return sec/3600 + "h " + sec/60%60 + "m";
-    }
-
-    private void metric(LinearLayout row, String title, String value) {
-        LinearLayout cell = box(row,false,0,0);
-        label(cell,title,13,MUTED,false);
-        label(cell,value,21,INK,true);
-    }
-
-    private void render() {
-        page.removeAllViews();
-        LocalDate today = LocalDate.now();
-        LocalDate day = selected == null ? today : selected;
-        boolean paused = stats.prefs.getBoolean(Stats.PAUSED,false);
-        long views = stats.get(day,"views"), ms = stats.get(day,"time");
-        LinearLayout header = box(page,true,0,0);
-        TextView title = label(header,"Reel Meter",26,INK,true);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        TextView status = label(header,!enabled ? "Off" : paused ? "Paused" : "Enabled",14,GREEN,true);
-        paint(status,MINT,24);
-        status.setPadding(dp(14),dp(7),dp(14),dp(7));
-
-        LinearLayout hero = box(page,false,INK,22);
-        label(hero,day.equals(today) ? "Today  /  Instagram" :
-            day.format(DateTimeFormatter.ofPattern("EEE, d MMM")) + "  /  Instagram",15,MINT,false);
-        label(hero,Long.toString(views),56,LIME,true);
-        label(hero,views == 1 ? "Reel viewed" : "Reels viewed",16,WHITE,false);
-        TextView time = label(hero,duration(ms) + " on screen",23,WHITE,true);
-        time.setPadding(0,dp(16),0,0);
-
-        if (!enabled) {
-            LinearLayout setup = box(page,false,WHITE,18);
-            label(setup,"Start tracking",19,INK,true);
-            label(setup,"Android Accessibility can read screen content. " + getString(R.string.disclosure)
-                + " To start, turn on Reel Meter in Accessibility.",15,MUTED,false);
-            button(setup,"Open Accessibility settings",GREEN,WHITE,this::settings);
-        } else {
-            button(page,paused ? "Resume tracking" : "Pause tracking",MINT,GREEN,() -> {
-                stats.prefs.edit().putBoolean(Stats.PAUSED,!paused).apply();
-                render();
-            });
-        }
-        LinearLayout metrics = box(page,false,WHITE,18);
-        LinearLayout top = box(metrics,true,0,0);
-        metric(top,"Average per Reel",views == 0 ? "—" : duration(ms/views));
-        metric(top,"Sessions",Long.toString(stats.get(day,"sessions")));
-        LinearLayout bottom = box(metrics,true,0,0);
-        bottom.setPadding(0,dp(16),0,0);
-        metric(bottom,"Longest session",duration(stats.get(day,"longest")));
-        metric(bottom,"Reels per session",views == 0 ? "—" : String.format(Locale.getDefault(),
-            "%.1f",(double)views / Math.max(1,stats.get(day,"sessions"))));
-
-        LinearLayout chart = box(page,false,WHITE,16);
-        label(chart,"Last 7 days",19,INK,true);
-        long max = 1, total = 0, count = 0;
-        for (int i=0; i<7; i++) {
-            long value = stats.get(today.minusDays(i),"time");
-            max = Math.max(max,value);
-            total += value;
-            count += stats.get(today.minusDays(i),"views");
-        }
-        label(chart,duration(total) + " on screen  ·  " + count + " Reels",14,MUTED,false);
-        LinearLayout bars = box(chart,true,0,0);
-        bars.setGravity(Gravity.BOTTOM);
-        bars.setPadding(0,dp(16),0,0);
-        for (int i=6; i>=0; i--) {
-            LocalDate date = today.minusDays(i);
-            long value = stats.get(date,"time");
-            LinearLayout cell = box(bars,false,0,0);
-            cell.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            cell.setMinimumHeight(dp(100));
-            View bar = new View(this);
-            paint(bar,day.equals(date) ? GREEN : 0xffa5cfc1,10);
-            cell.addView(bar,dp(20),dp(4 + (int)(68 * value / max)));
-            TextView tick = label(cell,date.format(DateTimeFormatter.ofPattern("EEEEE")),14,
-                    day.equals(date) ? GREEN : MUTED,day.equals(date));
-            tick.setPadding(0,dp(6),0,0);
-            cell.setContentDescription(date + ", " + duration(value));
-            cell.setSelected(day.equals(date));
-            cell.setOnClickListener(v -> { selected = date.equals(today) ? null : date; render();
-                ((ScrollView)page.getParent()).smoothScrollTo(0,0); });
-        }
-        label(chart,"Tap a day to see its stats.",13,MUTED,false).setPadding(0,dp(12),0,0);
-        LinearLayout options = box(page,false,WHITE,16);
-        label(options,"While using Instagram",18,INK,true);
-        toggle(options,"Floating daily count",Stats.OVERLAY);
-        label(options,"The badge lets taps through. It can take up to two seconds to disappear when you switch apps.",14,MUTED,false);
-        toggle(options,"Keep battery log",Stats.LOG);
-        label(options,battery.size() + " of 512 intervals saved. The log compares phone charge with Reel Meter CPU time and screen checks. It cannot isolate this app’s battery drain.",14,MUTED,false);
-        if (battery.size() > 0) {
-            button(options,"Export battery log (.csv)",GREEN,WHITE,this::export);
-            button(options,"Clear battery log",MINT,GREEN,() ->
-                new AlertDialog.Builder(this).setTitle("Delete saved intervals?")
-                .setMessage("Previously exported files will remain.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w) -> {
-                    MeterService.dashboardOpened();
-                    battery.clear();
-                    render();
-                }).show());
-        }
-        label(page,"How it works",18,INK,true).setPadding(0,dp(22),0,dp(6));
-        label(page,"Estimates start after one second in full-screen Reels. Pauses and repeat visits can count. Leaving the viewer ends a session. Instagram updates can affect detection.\n\nDaily totals stay on this phone. No internet permission, account or backup.",14,MUTED,false);
-        if (enabled) button(page,"Accessibility settings",WHITE,GREEN,this::settings);
-        button(page,"Erase all stats",WHITE,0xffa13228,() ->
-            new AlertDialog.Builder(this).setTitle("Erase all stats?")
-            .setMessage("This deletes daily stats and the battery log, resets options and pauses tracking. Exported copies remain.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Erase", (d,w) -> {
-                MeterService.dashboardOpened();
-                battery.clear();
-                stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).apply();
-                selected = null;
-                render();
-            }).show());
-    }
-
-    private void toggle(LinearLayout parent, String title, String key) {
-        CheckBox check = new CheckBox(this);
-        check.setMinHeight(dp(48));
-        check.setText(title);
-        check.setTextColor(INK);
-        check.setTextSize(16);
-        check.setChecked(stats.prefs.getBoolean(key,true));
-        check.setOnCheckedChangeListener((v,on) -> {
-            MeterService.dashboardOpened();
-            stats.prefs.edit().putBoolean(key,on).apply();
-        });
-        parent.addView(check);
-    }
-
-    private void export() {
-        new AlertDialog.Builder(this).setTitle("Save a copy of the battery log?")
-            .setMessage("The CSV includes interval lengths, phone charge, charging status, CPU time, screen checks, scroll events and badge status. Choose a local folder such as Downloads. Synced folders may upload the file.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Choose folder",(d,w) -> {
-                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
-                    .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-                    .putExtra(Intent.EXTRA_TITLE,"reel-meter-battery.csv");
-                try {
-                    startActivityForResult(save,EXPORT);
-                } catch (android.content.ActivityNotFoundException e) {
-                    Toast.makeText(this,"No file picker available",Toast.LENGTH_LONG).show();
-                }
-            }).show();
-    }
-
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request,result,data);
-        if (request != EXPORT || result != RESULT_OK || data == null || data.getData() == null) return;
-        android.net.Uri uri = data.getData();
-        if (!"content".equals(uri.getScheme())) return;
-        byte[] csv = battery.csv().getBytes(StandardCharsets.UTF_8);
-        new Thread(() -> {
-            try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
-                if (out == null) throw new IOException();
-                out.write(csv);
-            } catch (IOException | RuntimeException error) {
-                runOnUiThread(() -> Toast.makeText(this,"Could not save battery log",Toast.LENGTH_LONG).show());
-                return;
+        if (history.first() == null ||
+                History.pageStart(today,calendarPage).plusDays(90).isBefore(history.first()))
+            calendarPage = 0;
+        header();
+        if (!enabled) setup();
+        Charts charts = new Charts(this);
+        int shown = 0;
+        for (Widget widget : Widget.values()) {
+            if (!widget.visible(stats.prefs)) continue;
+            shown++;
+            switch (widget) {
+                case TODAY: todayCard(); break;
+                case TOTALS: totals(); break;
+                case HEATMAP: charts.calendar(card(),calendarPage); break;
+                case TREND: charts.trend(card()); break;
+                case SESSIONS: sessions(); break;
+                case WEEKDAYS: charts.weekdays(card()); break;
+                case RECORDS: records(); break;
             }
-            runOnUiThread(() -> Toast.makeText(this,"Battery log saved",Toast.LENGTH_SHORT).show());
-        }).start();
+        }
+        if (shown == 0) {
+            LinearLayout empty = card();
+            title(empty,"All widgets are hidden");
+            label(empty,"Choose widgets in Settings to see your history.",15,MUTED,false);
+        }
+        button(page,"Customize dashboard",MINT,GREEN,this::openSettings);
     }
 
-    private void settings() {
-        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    void calendarPage(int page) { calendarPage = page; }
+
+    private void openSettings() { startActivity(new Intent(this,SettingsActivity.class)); }
+
+    private void header() {
+        LinearLayout row = box(page,true,0,0);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.icon);
+        logo.setBackground(shape(INK,10));
+        logo.setClipToOutline(true);
+        row.addView(logo,dp(34),dp(34));
+        space(row,10);
+        label(row,"Reel Meter",23,INK,true).setLayoutParams(flex());
+        icon(row,R.drawable.download,"Export viewing history",() -> export(HISTORY));
+        icon(row,R.drawable.settings,"Settings",this::openSettings);
+        if (enabled && !Widget.TODAY.visible(stats.prefs)) tracking(box(page,true,0,0),false);
+    }
+
+    private void setup() {
+        LinearLayout setup = card();
+        title(setup,"Start tracking");
+        label(setup,"Android Accessibility can read screen content. " + getString(R.string.disclosure),14,MUTED,false);
+        button(setup,"Open Accessibility settings",GREEN,WHITE,() ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+    }
+
+    private void tracking(LinearLayout row, boolean dark) {
+        boolean paused = stats.prefs.getBoolean(Stats.PAUSED,false);
+        label(row,paused ? "●  Paused" : "●  Tracking",14,dark ? MINT : GREEN,true)
+                .setLayoutParams(flex());
+        TextView control = label(row,paused ? "Resume" : "Pause",14,dark ? WHITE : GREEN,true);
+        control.setGravity(Gravity.CENTER);
+        control.setMinHeight(dp(44));
+        control.setPadding(dp(16),0,dp(16),0);
+        action(control,dark ? 0xff26564e : MINT,22,() -> {
+            MeterService.dashboardOpened();
+            stats.prefs.edit().putBoolean(Stats.PAUSED,!paused).apply();
+            refresh();
+        });
+    }
+
+    private void todayCard() {
+        Totals t = history.day(today);
+        LinearLayout hero = box(page,false,INK,18);
+        LinearLayout row = box(hero,true,0,0);
+        label(row,"Today",21,WHITE,true).setLayoutParams(flex());
+        label(row,today.format(DateTimeFormatter.ofPattern("EEE, d MMM")),14,MINT,false);
+        space(hero,14);
+        LinearLayout values = box(hero,true,0,0);
+        LinearLayout count = box(values,false,0,0);
+        label(count,number(t.views),36,LIME,true);
+        label(count,"Reels viewed",14,MINT,false);
+        LinearLayout time = box(values,false,0,0);
+        label(time,duration(t.time),27,WHITE,true);
+        label(time,"Screen time",14,MINT,false);
+        if (enabled) {
+            space(hero,16);
+            View rule = new View(this);
+            rule.setBackgroundColor(0xff366259);
+            hero.addView(rule,FILL,dp(1));
+            space(hero,8);
+            tracking(box(hero,true,0,0),true);
+        }
+        action(hero,INK,20,() -> details(today));
+    }
+
+    private void totals() {
+        Totals all = history.all;
+        LinearLayout panel = card();
+        LinearLayout header = box(panel,true,0,0);
+        label(header,"All time",19,INK,true).setLayoutParams(flex());
+        if (history.first() != null)
+            label(header,"Since " + date(history.first()),13,MUTED,false);
+        space(panel,12);
+        LinearLayout top = box(panel,true,0,0);
+        metric(top,"Reels viewed",number(all.views));
+        metric(top,"Screen time",duration(all.time));
+        space(panel,12);
+        LinearLayout bottom = box(panel,true,0,0);
+        metric(bottom,"Sessions",number(all.sessions));
+        metric(bottom,"Active days",number(all.days));
+    }
+
+    private void sessions() {
+        LinearLayout panel = card();
+        title(panel,"Session details");
+        String[] options = {"Today","7 days","30 days","All time"};
+        int index = preference("sessionPeriod",options.length);
+        Charts.tabs(this,panel,options,index,choice -> {
+            stats.prefs.edit().putInt("sessionPeriod",choice).apply();
+            refresh();
+        });
+        Totals t = index == 3 ? history.all :
+                history.between(today.minusDays(new int[]{0,6,29}[index]),today);
+        sessionGrid(panel,t);
+    }
+
+    private void sessionGrid(LinearLayout panel, Totals t) {
+        LinearLayout top = box(panel,true,0,0);
+        metric(top,"Sessions",number(t.sessions));
+        metric(top,"Longest session",t.sessions == 0 ? "—" : duration(t.longest));
+        space(panel,12);
+        LinearLayout middle = box(panel,true,0,0);
+        metric(middle,"Avg. session",t.sessions == 0 ? "—" : duration(t.perSession()));
+        metric(middle,"Reels per session",t.sessions == 0 ? "—" :
+                String.format(Locale.getDefault(),"%.1f",(double)t.views/t.sessions));
+        space(panel,12);
+        LinearLayout bottom = box(panel,true,0,0);
+        metric(bottom,"Avg. per Reel",t.views == 0 ? "—" : duration(t.perReel()));
+        metric(bottom,"Reels per minute",t.time == 0 ? "—" :
+                String.format(Locale.getDefault(),"%.1f",60000.0*t.views/t.time));
+    }
+
+    private void records() {
+        LinearLayout panel = card();
+        title(panel,"Busiest days");
+        if (history.first() == null) {
+            label(panel,"Your first recorded day will appear here.",14,MUTED,false);
+            return;
+        }
+        String[] labels = {"Most Reels","Most time","Most sessions"};
+        for (Metric m : Metric.values()) {
+            LocalDate day = history.peak(m);
+            Totals totals = history.day(day);
+            space(panel,8);
+            LinearLayout row = box(panel,true,0,10);
+            LinearLayout description = box(row,false,0,0);
+            label(description,labels[m.ordinal()],14,INK,true);
+            label(description,date(day),13,MUTED,false);
+            label(row,m == Metric.TIME ? duration(totals.time) : number(totals.value(m)),18,GREEN,true);
+            action(row,SOFT,12,() -> details(day));
+        }
+    }
+
+    int preference(String key, int size) {
+        int value = stats.prefs.getInt(key,0);
+        return value >= 0 && value < size ? value : 0;
+    }
+
+    void details(LocalDate day) { details(date(day),history.day(day)); }
+
+    void details(String heading, Totals t) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(22),dp(16),dp(22),dp(4));
+        if (t.days == 0) label(panel,"No Reels recorded for this period.",16,MUTED,false);
+        else {
+            LinearLayout row = box(panel,true,0,0);
+            metric(row,"Reels viewed",number(t.views));
+            metric(row,"Screen time",duration(t.time));
+            space(panel,14);
+            sessionGrid(panel,t);
+        }
+        android.widget.ScrollView body = new android.widget.ScrollView(this);
+        body.addView(panel);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(heading).setView(body)
+                .setPositiveButton("Done",null).create();
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
     }
 }
