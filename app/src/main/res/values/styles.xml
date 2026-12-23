@@ -1,5 +1,5 @@
 <resources>
-    <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Daily totals and battery diagnostics stay on this device unless you export them. No screenshots or uploads.</string>
+    <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Daily totals, hourly activity, swipe summaries and battery diagnostics stay on this device unless you export them. No screenshots or uploads.</string>
     <style name="Theme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F5EF</item>
         <item name="android:colorAccent">#00695C</item>

@@ -44,6 +44,7 @@ public final class MainActivity extends Screen {
         header();
         if (!enabled) setup();
         Charts charts = new Charts(this);
+        Insights insights = new Insights(this);
         int shown = 0;
         for (Widget widget : Widget.values()) {
             if (!widget.visible(stats.prefs)) continue;
@@ -56,6 +57,10 @@ public final class MainActivity extends Screen {
                 case SESSIONS: sessions(); break;
                 case WEEKDAYS: charts.weekdays(card()); break;
                 case RECORDS: records(); break;
+                case HOURS: insights.hours(card()); break;
+                case SWIPES: insights.swipes(card()); break;
+                case COMPARISON: insights.comparison(card()); break;
+                case OUTLOOK: insights.outlook(card()); break;
             }
         }
         if (shown == 0) {

@@ -135,6 +135,30 @@ public class DashboardTest {
         }
     }
 
+    @Test public void patternCardsReadNewAndLegacyStats() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app = controller.get();
+            sample(app);
+            assertNotNull(find(app.page,"Hourly data starts with v1.4. Watch Reels to fill this chart."));
+            Patterns p = new Patterns();
+            for (int hour=0; hour<24; hour++) {
+                int n = hour<7 ? 0 : hour==21 ? 19 : (hour*7)%11;
+                for (int j=0; j<n; j++)
+                    p.observe(hour*3600000+15000,12000,true,j%3 == 0 ? 1600 : 12000);
+            }
+            app.stats.save(app.today,0,0,0,0,p);
+            for (Widget widget : Widget.values())
+                if (widget.ordinal()<Widget.HOURS.ordinal())
+                    app.stats.prefs.edit().putBoolean(widget.key(),false).apply();
+            app.refresh();
+            assertNotNull(find(app.page,"21"));
+            render(app,390,"insights");
+            preview(app.page,390,"hourly",0,app.page.getChildAt(2).getBottom()+app.dp(14),2);
+            preview(app.page,390,"comparison",app.page.getChildAt(2).getBottom(),
+                    app.page.getChildAt(4).getBottom()+app.dp(14),2);
+        }
+    }
+
     @Test public void historyChartsAndExport() throws Exception {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity app = controller.get();

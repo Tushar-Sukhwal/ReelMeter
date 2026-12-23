@@ -2,7 +2,7 @@
 
 Personal Android 8.0+ app for estimating Instagram Reels use. It starts collecting after you enable the service. It cannot recover earlier activity.
 
-## What's new in 1.3
+## Counter and reminders in 1.3
 
 - Hold and drag the badge in Instagram. Its position is saved. In **Settings → Floating counter & limits**, switch off edge snapping for free placement or lock it to let taps pass through. The unlocked badge intercepts touches in its own area. By default it hides outside Reels.
 - Choose a minimal count, daily count, count with time, session summary or goal. Adjust size, colour and opacity. Enable dark mode in Settings.
@@ -13,6 +13,19 @@ Install over the previous signed release. Tested with simulated Android data. In
 <p>
   <img src="docs/v1.3/counter.png" width="30%" alt="counter with sample data"/>
   <img src="docs/v1.3/dark-top.png" width="30%" alt="dark-top with sample data"/>
+</p>
+
+## What's new in 1.4
+
+- Tap an hour in the activity heatmap to see local screen time and Reel arrivals. Choose today, 7 days, 30 days or all recorded history.
+- Compare quick skips (under 3 seconds) with longer views and see the average time before a swipe. This includes revisits and excludes the final Reel when you exit.
+- Compare the last 7 days with the preceding 7, check your longest session and see a yearly projection. The projection uses up to 30 completed calendar days since the first record and counts missing days as zero.
+
+Only aggregate counts and durations are saved on your device. Hourly and swipe details start after this update. Older daily totals are preserved. Verified with simulated events and synthetic history.
+
+<p>
+  <img src="docs/v1.4/hourly.png" width="30%" alt="hourly with sample data"/>
+  <img src="docs/v1.4/comparison.png" width="30%" alt="comparison with sample data"/>
 </p>
 
 ## Dashboard
@@ -67,7 +80,7 @@ The log cannot isolate the app’s energy use. It omits wall-clock timestamps, d
 
 ## Data and build
 
-App-private SharedPreferences hold each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV export writes outside app-private storage. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
+App-private SharedPreferences hold hourly and swipe summaries and each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV export writes outside app-private storage. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
 
 Use JDK 17 or 21 and an Android SDK with platform 35 and build tools 35.0.0. Set ANDROID_HOME or configure the SDK in Android Studio. Gradle downloads build tools and plugins on first build. The app itself works offline.
 

@@ -8,13 +8,17 @@ import java.util.Set;
 final class Counter {
     interface Sink {
         void add(LocalDate day, long millis, int views, int sessions, long streak);
+        default void movement(int millisOfDay, long elapsed, boolean fresh, long dwell) {}
+        default void save(LocalDate day, long millis, int views, int sessions, long streak, Patterns patterns) {
+            add(day,millis,views,sessions,streak);
+        }
     }
 
     private final Sink sink;
     // Only positions, never Reel identifiers or screen content. Cleared on session exit.
     private final Set<Long> seen = new HashSet<>();
     private LocalDate day;
-    private long last, streak;
+    private long last, streak, arrived;
     private long position, origin;
     private boolean indexed;
     private long lastScroll;
@@ -35,21 +39,31 @@ final class Counter {
 
     // page = -1 if no index is available. dy is the signed vertical scroll delta.
     void observe(LocalDate today, long now, int page, int dy) {
+        observe(today,now,page,dy,(int)(java.time.LocalTime.now().toNanoOfDay()/1_000_000));
+    }
+
+    void observe(LocalDate today, long now, int page, int dy, int millisOfDay) {
         boolean entering = !today.equals(day) || now - last > 3000;
         if (entering) {
             stop();
             day = today;
+            arrived = now;
             last = now;
         }
         long elapsed = now - last;
         last = now;
         streak += elapsed;
+        long outgoing = position;
         if (page >= 0 || dy != 0) move(now,page,dy,entering);
         // Count on arrival, even if the next page arrives in the same millisecond.
         // Time keeps accumulating when the user returns to a previously seen position.
         boolean fresh = seen.add(position);
-        if (fresh || elapsed > 0)
+        boolean changed = position != outgoing;
+        if (fresh || elapsed > 0 || changed) {
             sink.add(day,elapsed,fresh ? 1 : 0,entering ? 1 : 0,streak);
+            sink.movement(millisOfDay,elapsed,fresh,changed ? now-arrived : -1);
+        }
+        if (changed) arrived = now;
     }
 
     private void move(long now, int page, int dy, boolean entering) {

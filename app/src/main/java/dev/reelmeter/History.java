@@ -45,6 +45,7 @@ final class History {
 
     static final Totals EMPTY = new Totals(0,0,0,0,0);
     private final NavigableMap<LocalDate,Totals> days = new TreeMap<>();
+    private final NavigableMap<LocalDate,Patterns> patterns = new TreeMap<>();
     final Totals all;
 
     History(Map<String,?> prefs) {
@@ -56,6 +57,9 @@ final class History {
             try {
                 days.put(LocalDate.parse(prefix),new Totals(count,read(prefs,prefix+"time"),
                         read(prefs,prefix+"sessions"),read(prefs,prefix+"longest"),1));
+                Object stored = prefs.get(prefix+Patterns.KEY);
+                if (stored instanceof String encoded)
+                    patterns.put(LocalDate.parse(prefix),Patterns.decode(encoded));
             } catch (DateTimeParseException ignored) {
                 // Never put unrelated settings or unvalidated keys in the export.
             }
@@ -80,6 +84,12 @@ final class History {
 
     Totals between(LocalDate start, LocalDate end) {
         return sum(days.subMap(start,true,end,true));
+    }
+
+    Patterns patterns(LocalDate from, LocalDate to) {
+        Patterns result = new Patterns();
+        for (Patterns p : patterns.subMap(from,true,to,true).values()) result.add(p);
+        return result;
     }
 
     Totals[] weekdays() {

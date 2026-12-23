@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.4](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.4)
+
+- Tap an hour in the activity heatmap to see local screen time and Reel arrivals. Choose today, 7 days, 30 days or all recorded history.
+- Compare quick skips (under 3 seconds) with longer views and see the average time before a swipe. This includes revisits and excludes the final Reel when you exit.
+- Compare the last 7 days with the preceding 7, check your longest session and see a yearly projection. The projection uses up to 30 completed calendar days since the first record and counts missing days as zero.
+
+Only aggregate counts and durations are saved on your device. Hourly and swipe details start after this update. Older daily totals are preserved. Verified with simulated events and synthetic history.
+
 ## [1.3](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.3)
 
 - Hold and drag the badge in Instagram. Its position is saved. In **Settings → Floating counter & limits**, switch off edge snapping for free placement or lock it to let taps pass through. The unlocked badge intercepts touches in its own area. By default it hides outside Reels.

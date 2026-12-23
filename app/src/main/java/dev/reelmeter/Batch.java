@@ -5,6 +5,11 @@ import java.time.LocalDate;
 final class Batch implements Counter.Sink {
     private final Counter.Sink storage;
     private LocalDate day;
+    private final Patterns patterns = new Patterns();
+
+    @Override public void movement(int millisOfDay, long elapsed, boolean fresh, long dwell) {
+        patterns.observe(millisOfDay,elapsed,fresh,dwell);
+    }
     private long time, longest;
     private int views, sessions;
 
@@ -25,7 +30,8 @@ final class Batch implements Counter.Sink {
 
     void flush() {
         if (day == null) return;
-        storage.add(day, time, views, sessions, longest);
+        storage.save(day,time,views,sessions,longest,patterns);
+        patterns.reset();
         day = null;
         views = sessions = 0;
         time = longest = 0;
