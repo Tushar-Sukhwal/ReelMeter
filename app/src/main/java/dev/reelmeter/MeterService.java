@@ -128,7 +128,7 @@ public final class MeterService extends AccessibilityService {
         AccessibilityNodeInfo source = event == null ? null : event.getSource();
         if (source!=null && source.getPackageName()!=null &&
                 !root.getPackageName().toString().contentEquals(source.getPackageName())) source=null;
-        boolean knownPager = source!=null && platform.pager(name(source)) && platform!=Platform.TIKTOK;
+        boolean knownPager = source!=null && platform.pager(name(source));
         // Reuse the last viewer classification during a scroll burst.
         if (event == null || now >= nextCheck || (knownPager && !watching) || (source!=null && Swipe.panel(name(source)))) {
             // On a static non-Reels screen only verify the foreground package.
@@ -266,11 +266,7 @@ public final class MeterService extends AccessibilityService {
     static int viewer(AccessibilityNodeInfo root,Platform platform) {
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
-        boolean like=false, comment=false, viewer=false, feed=false, seek=false;
-        boolean structural=platform==Platform.FACEBOOK || platform==Platform.TIKTOK;
-        Rect screen=new Rect(), bounds=new Rect();
-        if (structural) root.getBoundsInScreen(screen);
-        int controls=0;
+        boolean like=false, comment=false, viewer=false;
         for (int budget=240; budget>0 && !queue.isEmpty(); budget--) {
             AccessibilityNodeInfo node=queue.remove();
             if (node.getPackageName()!=null && Platform.identify(node.getPackageName())!=platform) continue;
@@ -282,32 +278,14 @@ public final class MeterService extends AccessibilityService {
                     comment |= id.equals("clips_viewer_comment_button");
                     viewer |= (id.equals("clips_tab") && node.isSelected()) || (like && comment);
                 }
-                if (!structural) viewer |= platform.viewer(id);
-                else if (!screen.isEmpty()) {
-                    node.getBoundsInScreen(bounds);
-                    boolean full=bounds.height()>=screen.height()*.7 && bounds.width()>=screen.width()*.85;
-                    viewer |= full && platform.viewer(id);
-                    // When resource IDs are unavailable require a full pager, a scrubber
-                    // and a vertical stack of distinct actions. Never inspect labels.
-                    String kind=String.valueOf(node.getClassName());
-                    feed |= full && node.isScrollable() && !id.equals("list") &&
-                            (kind.contains("ViewPager") || kind.contains("RecyclerView"));
-                    seek |= (kind.endsWith("SeekBar") || id.equals("video_seek_bar")) &&
-                            bounds.width()>=screen.width()*.6 && bounds.centerY()>screen.top+screen.height()*.65;
-                    if (node.isClickable() && !bounds.isEmpty() && bounds.width()<screen.width()*.25 &&
-                            bounds.centerX()>screen.left+screen.width()*.8 &&
-                            bounds.centerY()>screen.centerY() && bounds.centerY()<screen.bottom) {
-                        int band=8*(bounds.centerY()-screen.centerY())/screen.height();
-                        controls |= 1<<band;
-                    }
-                }
+                viewer |= platform.viewer(id);
             }
             for (int i=0; i<node.getChildCount() && queue.size()<budget; i++) {
                 AccessibilityNodeInfo child=node.getChild(i);
                 if (child!=null) queue.add(child);
             }
         }
-        return viewer || (feed && seek && Integer.bitCount(controls)>=3) ? 1 : 0;
+        return viewer ? 1 : 0;
     }
 
     private void remind(String message) {

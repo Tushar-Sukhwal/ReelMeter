@@ -12,6 +12,7 @@ final class Stats implements Counter.Sink {
     Stats(Context context) {
         app = context.getApplicationContext();
         prefs = context.getSharedPreferences("daily", Context.MODE_PRIVATE);
+        LegacyHistory.migrate(prefs);
     }
 
     long get(LocalDate day, String key) { return prefs.getLong(day + key, 0); }

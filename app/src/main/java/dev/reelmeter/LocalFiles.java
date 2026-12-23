@@ -19,7 +19,7 @@ final class LocalFiles {
         boolean save = request==SAVE;
         new AlertDialog.Builder(app)
                 .setTitle(save ? "Save a local backup?" : "Choose a Reel Meter backup?")
-                .setMessage(save ? "This password-protected file includes all dates, activity summaries, display preferences and limits. It excludes battery diagnostics. Choose a new file. You will set the password after choosing a location. Use a private local folder. Synced folders can upload files."
+                .setMessage(save ? "This password-protected file includes all dates, activity summaries (including any archived v2.0 records), display preferences and limits. It excludes battery diagnostics. Choose a new file. You will set the password after choosing a location. Use a private local folder. Synced folders can upload files."
                         : "Choose a .rmb file you trust. You’ll review it before anything changes.")
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Choose file",(d,w) -> {
@@ -120,7 +120,7 @@ final class LocalFiles {
         if (app.isFinishing() || app.isDestroyed()) return;
         AlertDialog dialog = new AlertDialog.Builder(app).setTitle("Replace saved history?")
                 .setMessage("Replace "+app.history.all.days+" recorded days with "+file.days+
-                        " days from this backup? This also replaces appearance, dashboard choices and limits. It keeps your selected apps, current pause state and battery log. This cannot be undone.")
+                        " days from this backup? This also replaces any archived records, appearance, dashboard choices and limits. It keeps your selected apps, current pause state and battery log. This cannot be undone.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w) -> {
                     MeterService.dashboardOpened();
                     file.replace(app.stats.prefs);

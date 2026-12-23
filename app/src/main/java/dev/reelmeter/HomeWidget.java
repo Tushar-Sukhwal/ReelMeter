@@ -58,7 +58,7 @@ public class HomeWidget extends AppWidgetProvider {
     }
 
     static RemoteViews content(Context context, boolean week, LocalDate today) {
-        SharedPreferences prefs = context.getSharedPreferences("daily",Context.MODE_PRIVATE);
+        SharedPreferences prefs = new Stats(context).prefs;
         long count = 0, ms = 0;
         for (int i=0;i<(week ? 7 : 1);i++) {
             LocalDate date = today.minusDays(i);

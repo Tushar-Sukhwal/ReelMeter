@@ -12,9 +12,9 @@ public final class PlatformsActivity extends Screen {
         label(header,"Apps & limits",23,INK,true);
         LinearLayout intro=card();
         title(intro,"Choose what to track");
-        label(intro,"Only selected apps are checked for short videos. Turning one off keeps its history. New trackers are experimental and may miss or overcount views.",14,MUTED,false);
+        label(intro,"Choose Instagram Reels, YouTube Shorts or both. Turning off a tracker keeps its history. Counts are estimates.",14,MUTED,false);
         space(intro,10);
-        label(intro,"App limits use detected views. Daily corrections apply to the combined total only. The floating count and daily goal cover all apps.",14,MUTED,false);
+        label(intro,"App limits use detected views. Daily corrections apply to the combined total only. The floating count and daily goal use the combined total.",14,MUTED,false);
         if (stats.prefs.getBoolean(Stats.PAUSED,false)) {
             space(intro,10);
             label(intro,"Tracking is paused. Resume from Home.",14,GREEN,true);

@@ -53,6 +53,7 @@ final class Backup {
     final int days;
 
     static byte[] create(Map<String,?> prefs) throws IOException {
+        prefs=LegacyHistory.forBackup(prefs);
         History history = new History(prefs);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bytes);
@@ -70,10 +71,10 @@ final class Backup {
             boolean split=prefs.containsKey(Platform.INSTAGRAM.prefix+day+"views");
             out.writeBoolean(split);
             if (split) {
-                for (Platform platform : Platform.values()) {
-                    String base=platform.prefix+day;
+                for (String id : LegacyHistory.FILE_IDS) {
+                    String base=id+":"+day;
                     if (!prefs.containsKey(base+"views") || (long)prefs.get(base+"views")==0) continue;
-                    out.writeUTF(platform.id);
+                    out.writeUTF(id);
                     for (String key : new String[]{"views","time","sessions","longest"})
                         out.writeLong((long)prefs.get(base+key));
                     String detail=(String)prefs.get(base+Patterns.KEY);
@@ -130,10 +131,10 @@ final class Backup {
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
         int version=in.readInt();
         check(version==MAGIC || version==LEGACY);
-        days = in.readInt();
-        check(days>=0 && days<=20000);
+        int storedDays=in.readInt();
+        check(storedDays>=0 && storedDays<=20000);
         long last = Long.MIN_VALUE;
-        for (int i=0; i<days; i++) {
+        for (int i=0; i<storedDays; i++) {
             long epoch = in.readLong();
             check(epoch>=0 && epoch<100000 && epoch>last);
             last = epoch;
@@ -150,6 +151,11 @@ final class Backup {
                 long delta = Long.parseLong(in.readUTF());
                 check(delta>=-(Long)raw && delta<=100000000);
                 validated.put(key,delta);
+                continue;
+            }
+            if (key.length()>3 && key.charAt(2)==':' && LegacyHistory.retired(key.substring(0,2))
+                    && (key.substring(3).equals(Goals.COUNT) || key.substring(3).equals(Goals.MINUTES))) {
+                in.readUTF(); // Retired reminders cannot be restored.
                 continue;
             }
             check(OPTIONS.containsKey(key) && !validated.containsKey(key));
@@ -169,6 +175,8 @@ final class Backup {
             }
         }
         check(in.available()==8 && in.readLong()==checksum(bytes,bytes.length-8));
+        LegacyHistory.filterRestored(validated);
+        days=new History(validated).all.days;
     }
 
     private void readTotals(DataInputStream in,String day) throws IOException {
@@ -198,9 +206,8 @@ final class Backup {
         while (true) {
             String id=in.readUTF();
             if (id.isEmpty()) break;
-            Platform platform=Platform.byId(id);
-            check(platform!=null);
-            String base=platform.prefix+day;
+            check(Platform.byId(id)!=null || LegacyHistory.retired(id));
+            String base=id+":"+day;
             check(!validated.containsKey(base+"views"));
             readTotals(in,base);
             views+=(long)validated.get(base+"views");

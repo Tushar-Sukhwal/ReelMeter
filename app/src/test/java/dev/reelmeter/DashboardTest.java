@@ -443,7 +443,7 @@ public class DashboardTest {
 
 
     @Test public void combinedDashboardAndFilteredExports() throws Exception {
-        Platform ig=Platform.INSTAGRAM, yt=Platform.YOUTUBE, fb=Platform.FACEBOOK, tt=Platform.TIKTOK;
+        Platform ig=Platform.INSTAGRAM, yt=Platform.YOUTUBE;
         Intent report, range;
         try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity app=controller.get();
@@ -460,22 +460,15 @@ public class DashboardTest {
             app.stats.add(app.today.minusDays(1),90000,8,1,90000);
             app.stats.platform=ig;
             app.stats.add(app.today,87000,7,1,87000);
-            app.stats.platform=fb;
-            app.stats.add(app.today,45000,5,1,45000);
-            app.stats.platform=tt;
-            app.stats.add(app.today,63000,6,1,63000);
             prefs.edit().putInt(yt.prefix+Goals.COUNT,20).putInt(ig.prefix+Goals.COUNT,20)
-                    .putInt(yt.prefix+Goals.MINUTES,15).putBoolean(yt.toggle,true)
-                    .putBoolean(tt.toggle,true).putBoolean(fb.toggle,true).apply();
+                    .putInt(yt.prefix+Goals.MINUTES,15).putBoolean(yt.toggle,true).apply();
             app.refresh();
-            assertEquals(60,app.history.day(app.today).views);
-            assertEquals(603000,app.history.day(app.today).time);
+            assertEquals(49,app.history.day(app.today).views);
+            assertEquals(495000,app.history.day(app.today).time);
             assertEquals(30,ig.history(prefs.getAll()).all.views);
             assertEquals(0,ig.history(prefs.getAll()).day(app.today.minusDays(1)).views);
             assertEquals(30,yt.history(prefs.getAll()).all.views);
             assertEquals(1,yt.history(prefs.getAll()).details(app.today).views(12));
-            assertEquals(5,fb.history(prefs.getAll()).all.views);
-            assertEquals(6,tt.history(prefs.getAll()).all.views);
             assertTrue(new Goals(prefs,yt,app.today).due(prefs,app.today,22,0));
             assertFalse(new Goals(prefs,yt,app.today).due(prefs,app.today,22,0));
             assertTrue(new Goals(prefs,ig,app.today).due(prefs,app.today,26,0));
@@ -491,14 +484,15 @@ public class DashboardTest {
             assertEquals(20,prefs.getInt(yt.prefix+Goals.COUNT,0));
             assertEquals(30,yt.history(prefs.getAll()).all.views);
             assertEquals(30,ig.history(prefs.getAll()).all.views);
-            assertEquals(72,new History(prefs.getAll()).all.views);
+            assertEquals(61,new History(prefs.getAll()).all.views);
             assertEquals(1,yt.history(prefs.getAll()).details(app.today).views(12));
         }
         try (var controller=Robolectric.buildActivity(PlatformsActivity.class).setup()) {
             PlatformsActivity app=controller.get();
             for (Platform p : Platform.values()) find(app.page,p.label).performClick();
             assertTrue(Platform.YOUTUBE.enabled(app.stats.prefs));
-            assertEquals(5,Platform.allowed(app.stats.prefs).length);
+            assertArrayEquals(new String[]{"com.instagram.android","com.google.android.youtube"},Platform.allowed(app.stats.prefs));
+            assertEquals(4,app.page.getChildCount());
             app.refresh();
             render(app,390,"apps-all");
             preview(app.page,390,"apps",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
@@ -521,7 +515,7 @@ public class DashboardTest {
             assertTrue(app.exportName().startsWith("reel-meter-yt-"));
             assertEquals(30,app.history.all.views);
             assertTrue(app.historyCsv(app.snapshot()).contains(app.today+",22,258000,"));
-            assertFalse(app.historyCsv(app.snapshot()).contains(app.today+",60,"));
+            assertFalse(app.historyCsv(app.snapshot()).contains(app.today+",49,"));
         }
     }
 
@@ -569,6 +563,97 @@ public class DashboardTest {
             Intent notes=shadowOf(app).getNextStartedActivity();
             assertEquals(AboutActivity.REPO+"/releases/tag/v"+BuildConfig.VERSION_NAME,notes.getDataString());
             assertNull(notes.getExtras());
+        }
+    }
+
+
+    @Test public void upgradeSeparatesRetiredMeasurementsAndPreservesBackups() throws Exception {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            var prefs=app.stats.prefs;
+            String day=app.today.toString(), previous=app.today.minusDays(1).toString();
+            Patterns active=new Patterns(), old=new Patterns();
+            active.observe(43200000,0,true,-1);
+            old.observe(3600000,0,true,-1);
+            var edit=prefs.edit().clear().putBoolean("track_fb",true).putBoolean("track_tt",true)
+                    .putBoolean("mixed",true).putBoolean(Platform.YOUTUBE.toggle,true)
+                    .putInt("fb:"+Goals.COUNT,15).putLong(day+"adjust",-1);
+            String[] ids={"ig:","yt:","fb:","tt:"};
+            for (int i=0;i<ids.length;i++) {
+                String key=ids[i]+day;
+                edit.putLong(key+"views",i+1).putLong(key+"sessions",1)
+                        .putLong(key+"longest",(i+1)*1000L).putLong(key+"time",(i+1)*1000L)
+                        .putString(key+Patterns.KEY,(i<2 ? active : old).encode());
+            }
+            edit.putLong(day+"views",10).putLong(day+"sessions",4).putLong(day+"longest",4000)
+                    .putLong(day+"time",10000).putLong("ig:"+previous+"views",0);
+            for (String prefix : new String[]{"","tt:"}) {
+                edit.putLong(prefix+previous+"views",5).putLong(prefix+previous+"time",5000)
+                        .putLong(prefix+previous+"sessions",1).putLong(prefix+previous+"longest",5000);
+            }
+            edit.apply();
+            Stats current=new Stats(app);
+            assertArrayEquals(new String[]{"com.instagram.android","com.google.android.youtube"},Platform.allowed(prefs));
+            assertFalse(prefs.contains("track_fb"));
+            assertFalse(prefs.contains("track_tt"));
+            assertFalse(prefs.contains("fb:"+Goals.COUNT));
+            assertEquals(2,current.views(app.today));
+            assertEquals(0,current.views(app.today.minusDays(1)));
+            assertEquals(3000,current.get(app.today,"time"));
+            assertEquals(2000,current.get(app.today,"longest"));
+            assertEquals(2,current.get(app.today,"sessions"));
+            assertEquals(2,app.snapshot().details(app.today).views(12));
+            assertEquals(0,app.snapshot().details(app.today).views(1));
+            assertFalse(app.snapshot().csv().contains(previous));
+            current.add(app.today,1000,2,1,1000);
+            var file=Backup.read(new java.io.ByteArrayInputStream(Backup.create(prefs.getAll())));
+            assertEquals(1,file.days);
+            prefs.edit().clear().apply();
+            file.replace(prefs);
+            assertEquals(4,new Stats(app).views(app.today));
+            assertEquals(5,prefs.getLong("tt:"+previous+"views",0));
+            assertEquals(3,Platform.INSTAGRAM.history(prefs.getAll()).all.views);
+            assertEquals(2,Platform.YOUTUBE.history(prefs.getAll()).all.views);
+            assertEquals(1,app.snapshot().all.days);
+            assertEquals(4000,app.snapshot().all.time);
+            assertArrayEquals(new String[]{"com.instagram.android"},Platform.allowed(prefs));
+        }
+    }
+
+
+    @Test public void oldArchiveAloneCannotEnableTrackingOrPopulateReports() throws Exception {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            var prefs=app.stats.prefs;
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            java.io.DataOutputStream out=new java.io.DataOutputStream(bytes);
+            out.writeInt(0x524d4202);
+            out.writeInt(1);
+            out.writeLong(app.today.toEpochDay());
+            for (int i=0;i<2;i++) {
+                if (i==1) { out.writeBoolean(true); out.writeUTF("fb"); }
+                for (long n : new long[]{5,30000,1,30000}) out.writeLong(n);
+                out.writeUTF("");
+            }
+            out.writeUTF("");
+            out.writeUTF("fb:limitCount");
+            out.writeUTF("10");
+            out.writeUTF("");
+            java.util.zip.CRC32 crc=new java.util.zip.CRC32();
+            crc.update(bytes.toByteArray());
+            out.writeLong(crc.getValue());
+            var file=Backup.read(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+            assertEquals(0,file.days);
+            file.replace(prefs);
+            app.refresh();
+            assertFalse(Platform.multiple(prefs));
+            assertFalse(prefs.contains("fb:limitCount"));
+            assertEquals(0,app.history.all.days);
+            assertEquals(0,app.stats.views(app.today));
+            assertEquals(5,prefs.getLong("fb:"+app.today+"views",0));
+            app.stats.add(app.today,9000,2,1,9000);
+            assertEquals(2,app.snapshot().all.views);
+            assertEquals(2,Platform.INSTAGRAM.history(prefs.getAll()).all.views);
         }
     }
 

@@ -80,20 +80,23 @@ public class MovementTest {
         root.setPackageName("com.google.android.youtube");
         assertEquals(1,MeterService.viewer(root,Platform.YOUTUBE));
         assertEquals(0,MeterService.viewer(root,Platform.INSTAGRAM));
-        root.setPackageName("com.zhiliaoapp.musically");
         root.setViewIdResourceName("id/player_view");
-        assertEquals(1,MeterService.viewer(root,Platform.TIKTOK));
         assertEquals(0,MeterService.viewer(root,Platform.YOUTUBE));
-        root.setPackageName("com.facebook.katana");
-        root.setViewIdResourceName("id/reels_viewer_container");
-        assertEquals(1,MeterService.viewer(root,Platform.FACEBOOK));
+        root.setPackageName("com.instagram.android");
+        root.setViewIdResourceName("id/clips_viewer_view_pager");
+        assertEquals(1,MeterService.viewer(root,Platform.INSTAGRAM));
         root.setViewIdResourceName("id/list");
         root.setScrollable(true);
         for (Platform platform : Platform.values()) assertEquals(0,MeterService.viewer(root,platform));
         root.setViewIdResourceName("id/comment_list");
-        assertEquals(-1,MeterService.viewer(root,Platform.FACEBOOK));
+        assertEquals(-1,MeterService.viewer(root,Platform.INSTAGRAM));
         assertEquals(null,Platform.identify("com.google.android.youtube.fake"));
-        assertEquals(Platform.TIKTOK,Platform.identify("com.ss.android.ugc.trill"));
+        for (String name : new String[]{"com.ss.android.ugc.trill","com.zhiliaoapp.musically","com.facebook.katana"}) {
+            assertEquals(null,Platform.identify(name));
+            root.setPackageName(name);
+            root.setViewIdResourceName("id/reel_recycler");
+            assertEquals(0,MeterService.viewer(root,Platform.YOUTUBE));
+        }
     }
 
     @Test public void switchingAppsFlushesPendingSessions() {

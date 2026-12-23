@@ -128,7 +128,7 @@ public final class MainActivity extends Screen {
         Totals t = history.day(today);
         LinearLayout hero = box(page,false,INK,18);
         LinearLayout row = box(hero,true,0,0);
-        label(row,Platform.multiple(stats.prefs) ? "All apps" : "Today",21,WHITE,true).setLayoutParams(flex());
+        label(row,Platform.multiple(stats.prefs) ? "Reels & Shorts" : "Today",21,WHITE,true).setLayoutParams(flex());
         label(row,today.format(DateTimeFormatter.ofPattern("EEE, d MMM")),14,MINT,false);
         space(hero,14);
         LinearLayout values = box(hero,true,0,0);
