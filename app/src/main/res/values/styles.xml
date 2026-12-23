@@ -1,0 +1,10 @@
+<resources>
+    <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Only daily totals are saved on this device. No screenshots or uploads.</string>
+    <style name="Theme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F5EF</item>
+        <item name="android:colorAccent">#00695C</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F5F5EF</item>
+        <item name="android:navigationBarColor">#123B36</item>
+    </style>
+</resources>
