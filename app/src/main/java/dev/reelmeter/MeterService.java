@@ -2,9 +2,11 @@ package dev.reelmeter;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Rect;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -17,56 +19,112 @@ import java.util.ArrayDeque;
 public final class MeterService extends AccessibilityService {
     private static final String IG = "com.instagram.android";
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable poll = () -> inspect(null);
+    private boolean scheduled;
+    private final Runnable poll = () -> {
+        scheduled = false;
+        inspect(null);
+    };
+
+    private void schedule(long delay) {
+        scheduled = true;
+        handler.postDelayed(poll,delay);
+    }
+    private static MeterService connected;
     private Stats stats;
     private Counter counter;
-    private long nextCheck;
-    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (p, key) -> {
-        if (key == null || Stats.PAUSED.equals(key)) stopCounting();
+    private Batch batch;
+    private Badge badge;
+    private BatteryLog battery;
+    private boolean watching, changed;
+    private long nextCheck, nextSave;
+
+    private final BroadcastReceiver screen = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { stopCounting(); }
     };
+
+    // The dashboard runs on the same main looper. Finish pending writes before reading or erasing.
+    static void dashboardOpened() {
+        if (connected != null) connected.stopCounting();
+    }
 
     @Override protected void onServiceConnected() {
         stats = new Stats(this);
-        counter = new Counter(stats);
-        stats.prefs.registerOnSharedPreferenceChangeListener(changes);
+        batch = new Batch(stats);
+        counter = new Counter(batch);
+        badge = new Badge(this);
+        battery = new BatteryLog(this);
+        registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        connected = this;
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (!IG.equals(String.valueOf(event.getPackageName()))) return;
+        if (connected != this || !IG.equals(String.valueOf(event.getPackageName()))) return;
+        changed = true;
         int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            // Content churn must not move the two-second deadline.
+            long delay = nextCheck - SystemClock.elapsedRealtime();
+            if (delay > 0) {
+                if (!scheduled) schedule(delay);
+                return;
+            }
+        }
         boolean motion = type == AccessibilityEvent.TYPE_VIEW_SCROLLED ||
                          type == AccessibilityEvent.TYPE_VIEW_SELECTED;
-        long delay = nextCheck - SystemClock.elapsedRealtime();
-        if (!motion && delay > 0) {
-            handler.removeCallbacks(poll);
-            handler.postDelayed(poll, delay);
-            return;
-        }
         inspect(motion ? event : null);
     }
 
     private void inspect(AccessibilityEvent event) {
         handler.removeCallbacks(poll);
+        scheduled = false;
         long now = SystemClock.elapsedRealtime();
-        nextCheck = now + 350;
-        if (stats == null || stats.prefs.getBoolean(Stats.PAUSED, false) ||
+        if (stats.prefs.getBoolean(Stats.PAUSED,false) ||
             !getSystemService(PowerManager.class).isInteractive() ||
             getSystemService(KeyguardManager.class).isKeyguardLocked()) {
             stopCounting();
             return;
         }
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || !IG.equals(String.valueOf(root.getPackageName())) || !viewer(root)) {
+        if (root == null || !IG.equals(String.valueOf(root.getPackageName()))) {
             stopCounting();
             return;
         }
+        boolean overlay = stats.prefs.getBoolean(Stats.OVERLAY,true);
+        boolean logging = stats.prefs.getBoolean(Stats.LOG,true);
+        if (logging) battery.sample(now,false,overlay);
         AccessibilityNodeInfo source = event == null ? null : event.getSource();
-        String id = source == null ? "" : name(source);
-        boolean moved = pager(id) || fullPageScroll(root, source, event);
-        int page = !moved ? -1 : event.getEventType() == AccessibilityEvent.TYPE_VIEW_SELECTED
-                ? event.getCurrentItemIndex() : event.getFromIndex();
-        counter.observe(LocalDate.now(), now, page, moved);
-        handler.postDelayed(poll, 500);
+        boolean knownPager = source != null && pager(name(source));
+        boolean moved = knownPager || fullPageScroll(root,source,event);
+        // Reuse the last viewer classification during a scroll burst.
+        if (event == null || now >= nextCheck || (knownPager && !watching)) {
+            // On a static non-Reels screen only verify the foreground package.
+            if (knownPager) {
+                watching = true;
+            } else if (changed || watching) {
+                if (logging) battery.scans++;
+                watching = viewer(root);
+            }
+            changed = false;
+            nextCheck = now + 2000;
+        }
+        LocalDate day = LocalDate.now();
+        if (logging && event != null) battery.scrolls++;
+        if (watching) {
+            int page = !moved ? -1 : event.getEventType() == AccessibilityEvent.TYPE_VIEW_SELECTED
+                    ? event.getCurrentItemIndex() : event.getFromIndex();
+            counter.observe(day,now,page,moved);
+            if (nextSave == 0) nextSave = now + 30_000;
+            if (now >= nextSave) {
+                batch.flush();
+                nextSave = now + 30_000;
+            }
+        } else {
+            finishViewer();
+        }
+        if (overlay) badge.show(stats.get(day,"views") + batch.pending(day));
+        else badge.hide();
+        if (watching || overlay || logging)
+            schedule(Math.max(1,nextCheck - SystemClock.elapsedRealtime()));
     }
 
     private static boolean fullPageScroll(AccessibilityNodeInfo root, AccessibilityNodeInfo source,
@@ -117,14 +175,39 @@ public final class MeterService extends AccessibilityService {
         return false;
     }
 
+    private void finishViewer() {
+        counter.stop();
+        batch.flush();
+        nextSave = 0;
+        watching = false;
+    }
+
     private void stopCounting() {
         handler.removeCallbacks(poll);
-        if (counter != null) counter.stop();
+        scheduled = false;
+        if (stats == null) return;
+        nextCheck = 0;
+        badge.hide();
+        finishViewer();
+        battery.sample(SystemClock.elapsedRealtime(),true,stats.prefs.getBoolean(Stats.OVERLAY,true));
     }
+
     @Override public void onInterrupt() { stopCounting(); }
-    @Override public boolean onUnbind(Intent intent) {
+
+    private void disconnect() {
+        if (connected != this) return;
         stopCounting();
-        if (stats != null) stats.prefs.unregisterOnSharedPreferenceChangeListener(changes);
+        unregisterReceiver(screen);
+        connected = null;
+    }
+
+    @Override public boolean onUnbind(Intent intent) {
+        disconnect();
         return super.onUnbind(intent);
+    }
+
+    @Override public void onDestroy() {
+        disconnect();
+        super.onDestroy();
     }
 }

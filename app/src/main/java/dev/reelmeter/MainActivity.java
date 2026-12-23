@@ -9,6 +9,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.WindowManager;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.view.View;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.*;
@@ -20,13 +24,17 @@ public final class MainActivity extends Activity {
     private static final int INK = 0xff123b36, GREEN = 0xff006959, MINT = 0xffd9eee4,
         LIME = 0xffcdfa82, WHITE = 0xffffffff, MUTED = 0xff506862;
     private Stats stats;
+    private BatteryLog battery;
+    private static final int EXPORT = 11;
     private LinearLayout page;
     private LocalDate selected;
     private boolean enabled;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         stats = new Stats(this);
+        battery = new BatteryLog(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         page = new LinearLayout(this);
@@ -38,6 +46,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        MeterService.dashboardOpened();
         enabled = false;
         for (AccessibilityServiceInfo service : getSystemService(AccessibilityManager.class)
                 .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
@@ -181,17 +190,84 @@ public final class MainActivity extends Activity {
                 ((ScrollView)page.getParent()).smoothScrollTo(0,0); });
         }
         label(chart,"Tap a day to see its stats.",13,MUTED,false).setPadding(0,dp(12),0,0);
+        LinearLayout options = box(page,false,WHITE,16);
+        label(options,"While using Instagram",18,INK,true);
+        toggle(options,"Floating daily count",Stats.OVERLAY);
+        label(options,"The badge lets taps through. It can take up to two seconds to disappear when you switch apps.",14,MUTED,false);
+        toggle(options,"Keep battery log",Stats.LOG);
+        label(options,battery.size() + " of 512 intervals saved. The log compares phone charge with Reel Meter CPU time and screen checks. It cannot isolate this app’s battery drain.",14,MUTED,false);
+        if (battery.size() > 0) {
+            button(options,"Export battery log (.csv)",GREEN,WHITE,this::export);
+            button(options,"Clear battery log",MINT,GREEN,() ->
+                new AlertDialog.Builder(this).setTitle("Delete saved intervals?")
+                .setMessage("Previously exported files will remain.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w) -> {
+                    MeterService.dashboardOpened();
+                    battery.clear();
+                    render();
+                }).show());
+        }
         label(page,"How it works",18,INK,true).setPadding(0,dp(22),0,dp(6));
         label(page,"Estimates start after one second in full-screen Reels. Pauses and repeat visits can count. Leaving the viewer ends a session. Instagram updates can affect detection.\n\nDaily totals stay on this phone. No internet permission, account or backup.",14,MUTED,false);
         if (enabled) button(page,"Accessibility settings",WHITE,GREEN,this::settings);
         button(page,"Erase all stats",WHITE,0xffa13228,() ->
             new AlertDialog.Builder(this).setTitle("Erase all stats?")
-            .setMessage("This permanently deletes every day on this phone and pauses tracking.")
+            .setMessage("This deletes daily stats and the battery log, resets options and pauses tracking. Exported copies remain.")
             .setNegativeButton("Cancel",null).setPositiveButton("Erase", (d,w) -> {
+                MeterService.dashboardOpened();
+                battery.clear();
                 stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).apply();
                 selected = null;
                 render();
             }).show());
+    }
+
+    private void toggle(LinearLayout parent, String title, String key) {
+        CheckBox check = new CheckBox(this);
+        check.setMinHeight(dp(48));
+        check.setText(title);
+        check.setTextColor(INK);
+        check.setTextSize(16);
+        check.setChecked(stats.prefs.getBoolean(key,true));
+        check.setOnCheckedChangeListener((v,on) -> {
+            MeterService.dashboardOpened();
+            stats.prefs.edit().putBoolean(key,on).apply();
+        });
+        parent.addView(check);
+    }
+
+    private void export() {
+        new AlertDialog.Builder(this).setTitle("Save a copy of the battery log?")
+            .setMessage("The CSV includes interval lengths, phone charge, charging status, CPU time, screen checks, scroll events and badge status. Choose a local folder such as Downloads. Synced folders may upload the file.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Choose folder",(d,w) -> {
+                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
+                    .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                    .putExtra(Intent.EXTRA_TITLE,"reel-meter-battery.csv");
+                try {
+                    startActivityForResult(save,EXPORT);
+                } catch (android.content.ActivityNotFoundException e) {
+                    Toast.makeText(this,"No file picker available",Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request != EXPORT || result != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri uri = data.getData();
+        if (!"content".equals(uri.getScheme())) return;
+        byte[] csv = battery.csv().getBytes(StandardCharsets.UTF_8);
+        new Thread(() -> {
+            try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
+                if (out == null) throw new IOException();
+                out.write(csv);
+            } catch (IOException | RuntimeException error) {
+                runOnUiThread(() -> Toast.makeText(this,"Could not save battery log",Toast.LENGTH_LONG).show());
+                return;
+            }
+            runOnUiThread(() -> Toast.makeText(this,"Battery log saved",Toast.LENGTH_SHORT).show());
+        }).start();
     }
 
     private void settings() {

@@ -1,5 +1,9 @@
 <resources>
-    <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Only daily totals are saved on this device. No screenshots or uploads.</string>
+    <plurals name="reels_today">
+        <item quantity="one">%1$d Reel today</item>
+        <item quantity="other">%1$d Reels today</item>
+    </plurals>
+    <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Daily totals and battery diagnostics stay on this device unless you export diagnostics. No screenshots or uploads.</string>
     <style name="Theme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F5EF</item>
         <item name="android:colorAccent">#00695C</item>

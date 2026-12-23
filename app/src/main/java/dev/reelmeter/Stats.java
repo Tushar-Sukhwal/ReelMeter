@@ -7,6 +7,7 @@ import java.time.LocalDate;
 final class Stats implements Counter.Sink {
     final SharedPreferences prefs;
     static final String PAUSED = "paused";
+    static final String OVERLAY = "overlay", LOG = "log";
     Stats(Context context) {
         prefs = context.getSharedPreferences("daily", Context.MODE_PRIVATE);
     }

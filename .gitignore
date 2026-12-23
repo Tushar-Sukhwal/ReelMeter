@@ -4,3 +4,9 @@ local.properties
 .idea/
 *.jks
 .DS_Store
+*.csv
+*.p12
+*.keystore
+.env
+.env.*
+*.apk
