@@ -2,24 +2,27 @@
 
 Reel Meter estimates short video views and screen time on Android 8.0 and later. All processing happens on the device. Instagram Reels is enabled by default. YouTube Shorts is optional. It starts collecting after you enable the service. It cannot recover earlier activity.
 
-## What's new in 2.0.1
+[Download Reel Meter v2.1.0 for Android](https://github.com/Tushar-Sukhwal/ReelMeter/releases/download/v2.1.0/ReelMeter-v2.1.0.apk) · [Release notes](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v2.1.0)
 
-- Reel Meter now tracks only Instagram Reels and YouTube Shorts. Open **Settings → Apps & limits** to enable either or both. Instagram starts enabled on new installs. YouTube Shorts remains opt-in.
-- Facebook and TikTok tracking and controls have been removed. Any activity previously measured in those apps stays archived on your device and in encrypted backups. It no longer contributes to statistics, reminders, widgets or CSV exports.
-- Keep separate daily limits and reports for Reels and Shorts. Home and the floating daily count show their combined total.
-- Tested upgrades, backup restores, filtering and counting on simulated Android. UI previews use sample data. Live detection accuracy depends on the app versions and device.
+## What's new in 2.1.0
+
+- Swipe between **All**, **Reels** and **Shorts** on Home, or tap a tab. Switch either tracker on or off directly from Home. Swiping leaves your tracking choices unchanged.
+- Charts, reports, date ranges and CSV exports follow the selected tab. **All** includes manual corrections. Reels and Shorts show detected views. The daily floating count combines both apps.
+- The floating counter now stays visible through brief gaps while scrolling Instagram Reels. Reel Meter continues checking for vertical page changes for up to 1.8 seconds. Unconfirmed intervals do not add watch time.
+- Improved recovery after switching apps or losing the overlay. Inline share buttons no longer pause tracking like an open share sheet.
+- **Settings → Diagnostics & corrections** shows Instagram events, recovered gaps, panel pauses and unavailable windows. These checks stay in memory and can be reset.
 
 <p>
-  <img src="docs/v2.0.1/combined.png" width="30%" alt="combined with sample data"/>
-  <img src="docs/v2.0.1/apps.png" width="30%" alt="apps with sample data"/>
-  <img src="docs/v2.0.1/about.png" width="30%" alt="about with sample data"/>
+  <img src="docs/v2.1.0/overview.png" width="30%" alt="Combined dashboard and tracking switches with sample data"/>
+  <img src="docs/v2.1.0/reels.png" width="30%" alt="Instagram Reels history with sample data"/>
+  <img src="docs/v2.1.0/youtube.png" width="30%" alt="YouTube Shorts history with sample data"/>
 </p>
 
 ## Try it
 
 Install the [latest signed APK](https://github.com/Tushar-Sukhwal/ReelMeter/releases/latest) on your phone. See the [changelog](CHANGELOG.md) for upgrade notes. Open Reel Meter, choose **Open Accessibility settings**, select **Reel Meter** and enable it. Android grants broad screen-reading access to accessibility services. Only enable this if you are comfortable with that access. Disable it in the same settings to revoke access.
 
-If you enable YouTube Shorts in **Settings → Apps & limits**, verify it separately. Test a regular YouTube video, then open Shorts. Only Shorts should register. Switching apps starts a separate session. Detection uses the Reels and Shorts viewer IDs. If the expected signals are missing, no view may register. Reel Meter does not fall back to counting all time in the app.
+If you enable **Track Shorts** on Home, verify it separately. Test a regular YouTube video, then open Shorts. Only Shorts should register. Switching apps starts a separate session. Detection uses the Reels and Shorts viewer IDs. If the expected signals are missing, no view may register. Reel Meter does not fall back to counting all time in the app.
 
 Open Instagram and watch three full-screen Reels for about five seconds each. Return to the dashboard. Expect roughly three views, 15 seconds, and one session. Tap a bar to inspect a day. Check that time stops when you lock the screen or switch apps, and that browsing the home feed does not add views. Pause and erase can be tested separately. Erase also pauses collection.
 
@@ -137,7 +140,7 @@ Only aggregate counts and durations are saved on your device. Hourly and swipe d
 
 Tap the download icon on Home or choose **Settings → Your data → Export viewing history (.csv)**. Choose a local destination. The standard CSV contains one row per active day in ascending date order. Fields include the local date, Reel count, screen time, sessions, longest session, average time per Reel and average session length. Durations use whole milliseconds. The averages divide total time by total views or sessions.
 
-Per-app files use the same column names for compatibility. The reels columns count short video views for the selected app. The filename includes an app code (ig or yt). The Home download uses combined counts.
+Per-app files use the same column names for compatibility. The reels columns count short video views for the selected app. The filename includes an app code (ig or yt). Choose **All** on Home or export from Settings for combined counts.
 
 This file reveals dates and viewing habits. It contains no battery measurements, video content or account identifiers. It never uploads automatically from Reel Meter. Synced folders may send your copy elsewhere. Deleting history inside the app does not remove exported copies.
 

@@ -21,11 +21,16 @@ final class BreakPrompt {
         windows=service.getSystemService(WindowManager.class);
     }
 
-    boolean visible() { return view!=null; }
+    boolean visible() { return view!=null && view.getParent()!=null; }
 
     void hide() {
-        if (view!=null) windows.removeViewImmediate(view);
+        ScrollView old=view;
         view=null;
+        try {
+            if (old!=null && old.getParent()!=null) windows.removeViewImmediate(old);
+        } catch (IllegalArgumentException ignored) {
+            // The window may have already been detached.
+        }
     }
 
     private void button(LinearLayout group,String text,Runnable action) {
@@ -67,7 +72,7 @@ final class BreakPrompt {
         try {
             windows.addView(surface,params);
             view=surface;
-        } catch (WindowManager.BadTokenException | SecurityException ignored) {
+        } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException | SecurityException ignored) {
             // Revoking the service must never trap the user on the prompt.
         }
     }

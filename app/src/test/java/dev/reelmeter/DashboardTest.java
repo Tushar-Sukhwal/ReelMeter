@@ -657,4 +657,128 @@ public class DashboardTest {
         }
     }
 
+
+    private void swipe(MainActivity app,int dx,int dy) {
+        long start=android.os.SystemClock.uptimeMillis();
+        int[] actions={0,2,2,1};
+        for (int i=0;i<actions.length;i++) {
+            float x=app.dp(195+dx*i/3), y=app.dp(310+dy*i/3);
+            android.view.MotionEvent event=android.view.MotionEvent.obtain(start,start+i*60,actions[i],x,y,0);
+            app.scroll.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(250));
+    }
+
+    @Test public void swipeHomeAndEnableShortsWithoutLeavingDashboard() throws Exception {
+        var service=Robolectric.buildService(MeterService.class).create();
+        service.get().onServiceConnected();
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            sample(app);
+            var prefs=app.stats.prefs;
+            long ig=app.history.all.views;
+            app.stats.platform=Platform.YOUTUBE;
+            app.stats.add(app.today,84000,8,1,84000);
+            app.stats.add(app.today.minusDays(2),175000,16,2,90000);
+            app.refresh();
+            assertEquals(ig+24,app.history.all.views);
+            assertFalse(Platform.YOUTUBE.enabled(prefs));
+            assertNotNull(find(app.page,"Track Shorts"));
+            find(app.page,"Track Shorts").performClick();
+            assertTrue(Platform.YOUTUBE.enabled(prefs));
+            render(app,390,"overview-full");
+            preview(app.page,390,"overview",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
+            swipe(app,-150,3);
+            assertEquals(Platform.INSTAGRAM,app.source);
+            assertEquals(ig,app.history.all.views);
+            assertNull(find(app.page,"By app"));
+            assertEquals("reel-meter-ig-history.csv",app.exportName());
+            render(app,390,"instagram-full");
+            preview(app.page,390,"reels",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
+            swipe(app,-150,8);
+            assertEquals(Platform.YOUTUBE,app.source);
+            assertEquals(24,app.history.all.views);
+            assertEquals("reel-meter-yt-history.csv",app.exportName());
+            assertTrue(app.historyCsv(app.snapshot()).contains(app.today+",8,84000,"));
+            find(app.page,"Custom date range").performClick();
+            assertEquals("yt",shadowOf(app).getNextStartedActivity().getStringExtra("source"));
+            find(app.page,"Weekly, monthly & annual reports").performClick();
+            assertEquals("yt",shadowOf(app).getNextStartedActivity().getStringExtra("source"));
+            render(app,390,"youtube-full");
+            preview(app.page,390,"youtube",0,app.page.getChildAt(3).getBottom()+app.dp(14),2);
+            swipe(app,6,-140);
+            assertEquals(Platform.YOUTUBE,app.source);
+            find(app.page,"Track YouTube Shorts").performClick();
+            assertFalse(Platform.YOUTUBE.enabled(prefs));
+            assertTrue(Platform.INSTAGRAM.enabled(prefs));
+            assertEquals(24,app.history.all.views);
+            swipe(app,150,5);
+            assertEquals(Platform.INSTAGRAM,app.source);
+            find(app.page,"Shorts").performClick();
+            assertEquals(Platform.YOUTUBE,app.source);
+            assertFalse(Platform.YOUTUBE.enabled(prefs));
+            controller.recreate();
+            assertEquals(Platform.YOUTUBE,controller.get().source);
+            find(controller.get().page,"All").performClick();
+            assertEquals(ig+24,controller.get().history.all.views);
+        } finally { service.destroy(); }
+    }
+
+
+    private static void gesture(MainActivity app,int x,int y,int dx,int dy,boolean cancel) {
+        long start=android.os.SystemClock.uptimeMillis();
+        int[] actions={0,2,2,2,cancel ? 3 : 1};
+        for (int i=0;i<actions.length;i++) {
+            var touch=android.view.MotionEvent.obtain(start,start+i*30,actions[i],
+                    x+dx*i/4f,y+dy*i/4f,0);
+            app.scroll.dispatchTouchEvent(touch);
+            touch.recycle();
+        }
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300));
+    }
+
+    @Test @Config(sdk={26,31,35},qualifiers="w320dp-h600dp-xhdpi")
+    @GraphicsMode(GraphicsMode.Mode.LEGACY)
+    public void narrowDashboardDistinguishesSwipeFromSwitchTap() throws Exception {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            var prefs=app.stats.prefs;
+            View scroll=app.scroll;
+            int w=app.dp(320), h=app.dp(600);
+            scroll.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+            scroll.layout(0,0,w,h);
+            View shorts=find(app.page,"Track Shorts");
+            int[] coords=new int[2];
+            shorts.getLocationInWindow(coords);
+            int[] origin=new int[2];
+            scroll.getLocationInWindow(origin);
+            int x=coords[0]-origin[0]+shorts.getWidth()-app.dp(20);
+            int y=coords[1]-origin[1]+shorts.getHeight()/2;
+            assertTrue(x>0 && x<w && y>0 && y<h);
+            gesture(app,x,y,-app.dp(120),2,true);
+            assertNull(app.source);
+            assertFalse(Platform.YOUTUBE.enabled(prefs));
+            gesture(app,x,y,-app.dp(120),0,false);
+            assertEquals(Platform.INSTAGRAM,app.source);
+            assertFalse(Platform.YOUTUBE.enabled(prefs));
+            assertTrue(Platform.INSTAGRAM.enabled(prefs));
+            gesture(app,x,y,-app.dp(120),0,false);
+            assertEquals(Platform.YOUTUBE,app.source);
+            assertFalse(Platform.YOUTUBE.enabled(prefs));
+            gesture(app,x,y,-app.dp(120),0,false);
+            assertEquals(Platform.YOUTUBE,app.source);
+            gesture(app,w/2,h/2,0,-app.dp(126),false);
+            assertTrue("vertical scrolling",scroll.getScrollY()>0);
+            assertEquals(Platform.YOUTUBE,app.source);
+            find(app.page,"All").performClick();
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300));
+            assertEquals(0,scroll.getScrollY());
+            gesture(app,x,y,0,0,false);
+            assertTrue("single tap enables Shorts",Platform.YOUTUBE.enabled(prefs));
+            assertTrue(Platform.INSTAGRAM.enabled(prefs));
+        }
+    }
+
 }

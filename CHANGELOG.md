@@ -1,5 +1,15 @@
 # Reel Meter changelog
 
+## [2.1.0](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v2.1.0)
+
+- Swipe between **All**, **Reels** and **Shorts** on Home, or tap a tab. Switch either tracker on or off directly from Home. Swiping leaves your tracking choices unchanged.
+- Charts, reports, date ranges and CSV exports follow the selected tab. **All** includes manual corrections. Reels and Shorts show detected views. The daily floating count combines both apps.
+- The floating counter now stays visible through brief gaps while scrolling Instagram Reels. Reel Meter continues checking for vertical page changes for up to 1.8 seconds. Unconfirmed intervals do not add watch time.
+- Improved recovery after switching apps or losing the overlay. Inline share buttons no longer pause tracking like an open share sheet.
+- **Settings → Diagnostics & corrections** shows Instagram events, recovered gaps, panel pauses and unavailable windows. These checks stay in memory and can be reset.
+
+Build 14 passed 82 automated cases in each of the debug and release configurations, including simulated app switches on Android 8, 12 and 15. Detection accuracy can vary by device and app version.
+
 ## [2.0.1](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v2.0.1)
 
 - Reel Meter now tracks only Instagram Reels and YouTube Shorts. Open **Settings → Apps & limits** to enable either or both. Instagram starts enabled on new installs. YouTube Shorts remains opt-in.

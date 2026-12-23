@@ -20,8 +20,35 @@ public final class MeterService extends AccessibilityService {
     private Goals appGoals;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scheduled;
+    // The window event may arrive before the new player exists in the accessibility tree.
+    // Share the single poll callback. No background timer after these three checks.
+    private static final int[] SETTLE_MS={180,480,1100};
+    private int attempts;
+    private boolean waitingForRoot;
+    // During a swipe Instagram can briefly replace the player with an empty layout.
+    // Keep an existing session only in this app, never start one on weak evidence.
+    private static final long REEL_SETTLE_MS=1800;
+    private long recheckReelsUntil, lastScan;
+    private int igEvents, gaps, recovered, panels, unavailable;
+
+    static String instagramChecks() {
+        MeterService s=connected;
+        return s==null ? "" : "Instagram events  ·  "+s.igEvents+
+                "\nBrief gaps recovered  ·  "+s.recovered+" of "+s.gaps+
+                "\nPanel pauses  ·  "+s.panels+"     Missing window  ·  "+s.unavailable;
+    }
+    private void retryWindow() {
+        long delay=SETTLE_MS[SETTLE_MS.length-attempts];
+        long now=SystemClock.elapsedRealtime();
+        nextCheck=Math.min(nextCheck,now+delay);
+        schedule(Math.max(1,nextCheck-now));
+    }
     private final Runnable poll = () -> {
         scheduled = false;
+        if (attempts>0) {
+            attempts--;
+            changed=true;
+        }
         inspect(null);
     };
 
@@ -43,6 +70,29 @@ public final class MeterService extends AccessibilityService {
     private BatteryLog battery;
     private boolean watching, changed, covered;
     static boolean ready() { return connected != null; }
+
+    // A local troubleshooting summary for this service connection. No timestamps or content.
+    private final int[] signals=new int[Platform.values().length];
+    static String status(Platform platform) {
+        int level=connected==null ? 0 : connected.signals[platform.ordinal()];
+        return switch (level) {
+            case 1 -> "Events received";
+            case 2 -> "Viewer detected";
+            case 3 -> "Pill shown";
+            default -> "No events yet";
+        };
+    }
+
+    static void clearSignals() {
+        MeterService s=connected;
+        if (s==null) return;
+        java.util.Arrays.fill(s.signals,0);
+        s.igEvents=s.gaps=s.recovered=s.panels=s.unavailable=0;
+    }
+
+    private void observed(Platform platform,int level) {
+        signals[platform.ordinal()]=Math.max(level,signals[platform.ordinal()]);
+    }
     private long nextCheck, nextSave;
 
     private final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -79,6 +129,7 @@ public final class MeterService extends AccessibilityService {
         if (platform==stats.platform) return;
         stopCounting();
         stats.platform=platform;
+        attempts=SETTLE_MS.length;
         changed=true;
     }
 
@@ -88,9 +139,12 @@ public final class MeterService extends AccessibilityService {
         if (candidate==null || !candidate.enabled(stats.prefs)) return;
         if (candidate!=stats.platform) nextCheck=0;
         if (stats.prefs.getBoolean(Stats.PAUSED,false)) return;
+        if (candidate==Platform.INSTAGRAM) igEvents++;
+        observed(candidate,1);
         changed = true;
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) nextCheck = 0;
+        if (nextCheck==0 && attempts==0) attempts=SETTLE_MS.length;
         if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // Content churn must not move the two-second deadline.
             long delay = nextCheck - SystemClock.elapsedRealtime();
@@ -117,8 +171,36 @@ public final class MeterService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         Platform platform=root==null ? null : Platform.identify(root.getPackageName());
         if (platform==null || !platform.enabled(stats.prefs)) {
+            // Never inspect an unselected package. Retry only a pending transition or
+            // a momentarily unavailable window while a viewer was active.
+            recheckReelsUntil=0;
+            if (root==null && watching && (attempts>0 || !waitingForRoot)) {
+                // A transient missing root alone is not evidence of a new video.
+                // Keep the position briefly, excluding all time until reconfirmed.
+                if (!waitingForRoot && stats.platform==Platform.INSTAGRAM) unavailable++;
+                if (attempts==0) attempts=SETTLE_MS.length;
+                waitingForRoot=true;
+                counter.suspend();
+                batch.flush();
+                badge.hide();
+                prompt.hide();
+                nextCheck=Long.MAX_VALUE;
+                retryWindow();
+                return;
+            }
+            int remaining=attempts;
             stopCounting();
+            if (remaining>0) {
+                attempts=remaining;
+                nextCheck=Long.MAX_VALUE;
+                retryWindow();
+            }
             return;
+        }
+        if (waitingForRoot) {
+            waitingForRoot=false;
+            changed=true;
+            nextCheck=0;
         }
         switchTo(platform);
         if (event!=null && !root.getPackageName().toString().contentEquals(event.getPackageName())) event=null;
@@ -130,19 +212,61 @@ public final class MeterService extends AccessibilityService {
                 !root.getPackageName().toString().contentEquals(source.getPackageName())) source=null;
         boolean knownPager = source!=null && platform.pager(name(source));
         // Reuse the last viewer classification during a scroll burst.
-        if (event == null || now >= nextCheck || (knownPager && !watching) || (source!=null && Swipe.panel(name(source)))) {
+        boolean pagerReturned=knownPager && (!watching || recheckReelsUntil!=0);
+        boolean instagramMotion=platform==Platform.INSTAGRAM && source!=null;
+        boolean otherScreen=instagramMotion && otherInstagramScreen(name(source));
+        boolean leavingReels=watching && otherScreen;
+        // Recheck on a new scroll source without re-scanning the normal feed on every event.
+        boolean enteringReels=instagramMotion && !otherScreen && !watching && !covered && now-lastScan>=250;
+        if (event==null || now>=nextCheck || pagerReturned || leavingReels || enteringReels ||
+                (source!=null && Swipe.panel(name(source)))) {
             // On a static non-Reels screen only verify the foreground package.
-            if (changed || covered) {
+            if (changed || covered || recheckReelsUntil!=0) {
                 if (logging) battery.scans++;
-                int state = viewer(root,platform);
-                covered = state == -1;
-                watching = !covered && (state == 1 || knownPager);
+                lastScan=now;
+                int state=viewer(root,platform);
+                if (state==UNKNOWN && leavingReels) state=OTHER_SCREEN;
+                if (platform==Platform.INSTAGRAM && !covered && watching && state==PANEL) panels++;
+                covered = state == PANEL;
+                boolean confirmed=state==PLAYER || (knownPager && state==UNKNOWN);
+                if (platform==Platform.INSTAGRAM && watching && state==UNKNOWN && !confirmed) {
+                    if (recheckReelsUntil==0) {
+                        gaps++;
+                        recheckReelsUntil=now+REEL_SETTLE_MS;
+                    }
+                    if (now>=recheckReelsUntil) {
+                        recheckReelsUntil=0;
+                        watching=false;
+                        attempts=SETTLE_MS.length;
+                    }
+                } else {
+                    if (confirmed && recheckReelsUntil!=0) recovered++;
+                    recheckReelsUntil=0;
+                    watching=confirmed;
+                }
             }
             changed = false;
-            nextCheck = now + 2000;
+            nextCheck = recheckReelsUntil==0 ? now+2000 : Math.min(now+300,recheckReelsUntil);
+            if (watching || covered) attempts=0;
         }
         LocalDate day = LocalDate.now();
         if (logging && event != null) battery.scrolls++;
+        if (recheckReelsUntil!=0) {
+            // Keep indexed/vertical motion through the transition, but never accrue
+            // watch time or fire a reminder based only on an incomplete window.
+            counter.suspend();
+            if (source!=null && !prompt.visible()) {
+                record(counter,day,now,root,source,event);
+                counter.suspend();
+                if (overlay && goals!=null) {
+                    badge.show(goals,stats.views(day)+batch.pending(day),
+                            stats.get(day,"time")+batch.pendingTime(day),
+                            counter.sessionViews(),counter.sessionTime());
+                }
+            }
+            schedule(Math.max(1,nextCheck-SystemClock.elapsedRealtime()));
+            return;
+        }
         if (!watching) prompt.hide();
         if (prompt.visible()) {
             counter.suspend();
@@ -150,6 +274,7 @@ public final class MeterService extends AccessibilityService {
             return;
         }
         if (watching) {
+            observed(platform,2);
             record(counter,day,now,root,source,event);
             if (nextSave == 0) nextSave = now + 30_000;
             if (now >= nextSave) {
@@ -207,10 +332,12 @@ public final class MeterService extends AccessibilityService {
             schedule(350);
             return;
         }
-        if (overlay && (watching || !stats.prefs.getBoolean(Badge.ONLY,true)))
+        if (overlay && (watching || !stats.prefs.getBoolean(Badge.ONLY,true))) {
             badge.show(goals,views,ms,counter.sessionViews(),counter.sessionTime());
-        else badge.hide();
-        if (watching || covered || (overlay && !stats.prefs.getBoolean(Badge.ONLY,true)) || logging)
+            if (watching && badge.attached()) observed(platform,3);
+        } else badge.hide();
+        if (attempts>0) retryWindow();
+        else if (watching || covered || (overlay && !stats.prefs.getBoolean(Badge.ONLY,true)) || logging)
             schedule(Math.max(1,nextCheck - SystemClock.elapsedRealtime()));
     }
 
@@ -263,17 +390,25 @@ public final class MeterService extends AccessibilityService {
         return id == null ? "" : id.substring(id.lastIndexOf('/') + 1);
     }
 
+    private static final int PLAYER=1, UNKNOWN=0, PANEL=-1, OTHER_SCREEN=-2;
+
+    private static boolean otherInstagramScreen(String id) {
+        return id.equals("feed_recycler_view") || id.equals("direct_inbox_recycler_view")
+                || id.equals("profile_header_container") || id.equals("reel_viewer_story_container");
+    }
+
     static int viewer(AccessibilityNodeInfo root,Platform platform) {
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
         queue.add(root);
-        boolean like=false, comment=false, viewer=false;
+        boolean like=false, comment=false, viewer=false, other=false;
         for (int budget=240; budget>0 && !queue.isEmpty(); budget--) {
             AccessibilityNodeInfo node=queue.remove();
             if (node.getPackageName()!=null && Platform.identify(node.getPackageName())!=platform) continue;
             if (node.isVisibleToUser()) {
                 String id=name(node);
-                if (Swipe.panel(id)) return -1;
+                if (Swipe.panel(id) && (platform!=Platform.INSTAGRAM || !Swipe.inlineControl(id))) return PANEL;
                 if (platform==Platform.INSTAGRAM) {
+                    other |= otherInstagramScreen(id);
                     like |= id.equals("clips_viewer_like_button");
                     comment |= id.equals("clips_viewer_comment_button");
                     viewer |= (id.equals("clips_tab") && node.isSelected()) || (like && comment);
@@ -285,7 +420,7 @@ public final class MeterService extends AccessibilityService {
                 if (child!=null) queue.add(child);
             }
         }
-        return viewer ? 1 : 0;
+        return viewer ? PLAYER : other ? OTHER_SCREEN : UNKNOWN;
     }
 
     private void remind(String message) {
@@ -305,6 +440,7 @@ public final class MeterService extends AccessibilityService {
     }
 
     private void finishViewer() {
+        recheckReelsUntil=0;
         asked = focused = false;
         timerAt = lastBreak = 0;
         prompt.hide();
@@ -315,6 +451,8 @@ public final class MeterService extends AccessibilityService {
     }
 
     private void stopCounting() {
+        waitingForRoot=false;
+        attempts=0;
         handler.removeCallbacks(poll);
         scheduled = false;
         if (stats == null) return;

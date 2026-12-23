@@ -10,6 +10,12 @@ final class Swipe {
                 || id.contains("bottom_sheet_container");
     }
 
+    // Inline actions are not open sheets. They still cannot be swipe sources.
+    static boolean inlineControl(String id) {
+        return id.endsWith("_button") || id.endsWith("_icon") ||
+                id.equals("clips_viewer_direct_share") || id.equals("clips_viewer_share_to_direct");
+    }
+
     static boolean accepted(String id, boolean reelsPager, boolean fullPage, boolean verticalList,
                             boolean horizontalList, int dx, int dy) {
         if (panel(id) || id.contains("carousel") || id.contains("sidecar") || id.contains("horizontal")

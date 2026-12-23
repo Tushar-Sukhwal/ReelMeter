@@ -18,6 +18,24 @@ public final class DiagnosticsActivity extends Screen {
         LinearLayout status=card();
         boolean paused=stats.prefs.getBoolean(Stats.PAUSED,false);
         title(status,paused ? "Tracking paused" : MeterService.ready() ? "Service connected" : "Service disconnected");
+        if (MeterService.ready()) {
+            label(status,"Furthest step reached since the service connected. This stays in memory.",14,MUTED,false);
+            for (Platform p : Platform.values()) {
+                space(status,8);
+                LinearLayout row=box(status,true,0,0);
+                label(row,p.label,14,INK,true).setLayoutParams(flex());
+                label(row,p.enabled(stats.prefs) ? MeterService.status(p) : "Off",14,GREEN,true);
+            }
+            if (Platform.INSTAGRAM.enabled(stats.prefs)) {
+                space(status,10);
+                label(status,MeterService.instagramChecks(),14,MUTED,false);
+            }
+            button(status,"Reset checks",SOFT,GREEN,() -> {
+                MeterService.clearSignals();
+                refresh();
+            });
+            space(status,10);
+        }
         label(status,"Opening Reel Meter ends the active session. These figures cover saved logging intervals.",14,MUTED,false);
         long elapsed=0,cpu=0,scans=0,events=0;
         for (String row : battery.csv().split("\r?\n")) {

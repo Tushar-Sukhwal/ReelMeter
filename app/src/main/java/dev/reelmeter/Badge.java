@@ -64,7 +64,7 @@ final class Badge {
                 if (!dragging) return false;
                 layout.x = clamp(startX + Math.round(event.getRawX()-downX),width);
                 layout.y = clamp(startY + Math.round(event.getRawY()-downY),height);
-                windows.updateViewLayout(label,layout);
+                move();
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -76,10 +76,20 @@ final class Badge {
                 if (dragging) {
                     endDrag();
                     position();
-                    windows.updateViewLayout(label,layout);
+                    move();
                 }
                 return false;
             default: return false;
+        }
+    }
+
+    private void move() {
+        if (!attached) return;
+        try {
+            windows.updateViewLayout(label,layout);
+        } catch (IllegalArgumentException | WindowManager.BadTokenException |
+                 WindowManager.InvalidDisplayException | SecurityException e) {
+            hide();
         }
     }
 
@@ -146,6 +156,8 @@ final class Badge {
     }
 
     void show(Goals goals, long views, long ms, long sessionViews, long sessionMs) {
+        // WindowManager can detach the overlay during an app or display transition.
+        if (attached && label.getParent()==null) hide();
         if (dragging) return;
         String title = text(prefs.getInt(MODE,0),goals,views,ms,sessionViews,sessionMs);
         double progress = goals.progress(views,ms);
@@ -165,16 +177,23 @@ final class Badge {
             if (attached) windows.updateViewLayout(label,layout);
             else windows.addView(label,layout);
             attached = true;
-        } catch (WindowManager.BadTokenException | SecurityException ignored) {
+        } catch (IllegalArgumentException | WindowManager.BadTokenException |
+                 WindowManager.InvalidDisplayException | SecurityException ignored) {
             hide();
         }
     }
 
+    boolean attached() { return attached && label.getParent()!=null; }
+
     void hide() {
         if (dragging) endDrag();
         if (attached) {
-            windows.removeViewImmediate(label);
             attached = false;
+            try {
+                if (label.getParent()!=null) windows.removeViewImmediate(label);
+            } catch (IllegalArgumentException ignored) {
+                // Already removed by the system.
+            }
         }
     }
 }

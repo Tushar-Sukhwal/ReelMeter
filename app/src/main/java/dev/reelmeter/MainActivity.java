@@ -24,12 +24,36 @@ public final class MainActivity extends Screen {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) calendarPage = state.getInt("calendarPage");
+        if (state != null) {
+            calendarPage=state.getInt("calendarPage");
+            source=Platform.byId(state.getString("source"));
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("calendarPage",calendarPage);
+        if (source!=null) state.putString("source",source.id);
+    }
+
+    int pageIndex() { return source==null ? 0 : source==Platform.INSTAGRAM ? 1 : 2; }
+
+    void selectPage(int index) {
+        int previous=pageIndex();
+        if (index<0 || index>2 || previous==index) return;
+        source=index==0 ? null : index==1 ? Platform.INSTAGRAM : Platform.YOUTUBE;
+        calendarPage=0;
+        refresh();
+        scroll.scrollTo(0,0);
+        page.animate().cancel();
+        page.setTranslationX(dp(index>previous ? 45 : -45));
+        page.animate().translationX(0).setDuration(160).start();
+    }
+
+    private void openHistory(Class<? extends Screen> activity) {
+        Intent intent=new Intent(this,activity);
+        if (source!=null) intent.putExtra("source",source.id);
+        startActivity(intent);
     }
 
     @Override void render() {
@@ -43,12 +67,19 @@ public final class MainActivity extends Screen {
             calendarPage = 0;
         header();
         if (!enabled) setup();
+        else if (!MeterService.ready() && !stats.prefs.getBoolean(Stats.PAUSED,false) && Platform.any(stats.prefs)) {
+            LinearLayout reconnect=card();
+            title(reconnect,"Waiting for Accessibility");
+            label(reconnect,"If tracking stays disconnected, turn Reel Meter off and back on in Android Accessibility settings.",14,MUTED,false);
+            button(reconnect,"Open Accessibility settings",MINT,GREEN,() ->
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        }
         Charts charts = new Charts(this);
         Insights insights = new Insights(this);
         int shown = 0;
         for (Widget widget : Widget.ordered(stats.prefs)) {
             if (!widget.visible(stats.prefs)) continue;
-            if (widget==Widget.APPS && !Platform.multiple(stats.prefs)) continue;
+            if (widget==Widget.APPS && (source!=null || !Platform.multiple(stats.prefs))) continue;
             shown++;
             switch (widget) {
                 case APPS: PlatformsActivity.breakdown(this,card()); break;
@@ -71,7 +102,7 @@ public final class MainActivity extends Screen {
             label(empty,"Choose widgets in Settings to see your history.",15,MUTED,false);
         }
         button(page,"Weekly, monthly & annual reports",GREEN,WHITE,() ->
-                startActivity(new Intent(this,ReportsActivity.class)));
+                openHistory(ReportsActivity.class));
         button(page,"Apps & limits",MINT,GREEN,this::openPlatforms);
         button(page,"Customize dashboard",MINT,GREEN,this::openSettings);
     }
@@ -81,7 +112,8 @@ public final class MainActivity extends Screen {
     private void openSettings() { startActivity(new Intent(this,SettingsActivity.class)); }
 
     private void header() {
-        LinearLayout row = box(page,true,0,0);
+        LinearLayout top=box(page,false,0,0);
+        LinearLayout row = box(top,true,0,0);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.icon);
         logo.setBackground(shape(INK,10));
@@ -89,10 +121,26 @@ public final class MainActivity extends Screen {
         row.addView(logo,dp(34),dp(34));
         space(row,10);
         label(row,"Reel Meter",23,INK,true).setLayoutParams(flex());
-        icon(row,R.drawable.calendar,"Custom date range",() -> startActivity(new Intent(this,RangeActivity.class)));
+        icon(row,R.drawable.calendar,"Custom date range",() -> openHistory(RangeActivity.class));
         icon(row,R.drawable.download,"Export viewing history",() -> export(HISTORY));
         icon(row,R.drawable.settings,"Settings",this::openSettings);
-        if (enabled && !Widget.TODAY.visible(stats.prefs)) tracking(box(page,true,0,0),false);
+        Charts.tabs(this,top,new String[]{"All","Reels","Shorts"},pageIndex(),this::selectPage);
+        if (source==null) {
+            LinearLayout switches=box(top,true,0,0);
+            quickToggle(box(switches,false,WHITE,0),Platform.INSTAGRAM,"Track Reels");
+            space(switches,10);
+            quickToggle(box(switches,false,WHITE,0),Platform.YOUTUBE,"Track Shorts");
+        } else {
+            quickToggle(box(top,false,WHITE,0),source,"Track "+source.label);
+        }
+        if (enabled && !Widget.TODAY.visible(stats.prefs)) tracking(box(top,true,0,0),false);
+    }
+
+    private void quickToggle(LinearLayout panel,Platform platform,String text) {
+        panel.setPadding(dp(12),0,dp(12),0);
+        android.widget.Switch control=toggle(panel,text,platform.toggle,platform==Platform.INSTAGRAM);
+        control.setTextSize(14);
+        control.setContentDescription("Track "+platform.label);
     }
 
     private void setup() {
@@ -106,12 +154,14 @@ public final class MainActivity extends Screen {
     private void tracking(LinearLayout row, boolean dark) {
         boolean paused = stats.prefs.getBoolean(Stats.PAUSED,false);
         if (!Platform.any(stats.prefs)) {
-            button(row,"Choose apps to track",MINT,GREEN,this::openPlatforms);
+            label(row,"Both trackers are off",14,dark ? MINT : GREEN,true);
             return;
         }
-        label(row,paused ? "●  Paused" : "●  Tracking",14,dark ? MINT : GREEN,true)
+        String status=paused ? "Paused" : source!=null && !source.enabled(stats.prefs) ? "Tracker off" :
+                MeterService.ready() ? "Tracking" : "Waiting for service";
+        label(row,"●  "+status,14,dark ? MINT : GREEN,true)
                 .setLayoutParams(flex());
-        TextView control = label(row,paused ? "Resume" : "Pause",14,dark ? WHITE : GREEN,true);
+        TextView control = label(row,(paused ? "Resume" : "Pause")+(source==null ? "" : " all"),14,dark ? WHITE : GREEN,true);
         control.setGravity(Gravity.CENTER);
         control.setMinHeight(dp(44));
         control.setPadding(dp(16),0,dp(16),0);
@@ -128,7 +178,7 @@ public final class MainActivity extends Screen {
         Totals t = history.day(today);
         LinearLayout hero = box(page,false,INK,18);
         LinearLayout row = box(hero,true,0,0);
-        label(row,Platform.multiple(stats.prefs) ? "Reels & Shorts" : "Today",21,WHITE,true).setLayoutParams(flex());
+        label(row,source==null ? "Today" : source==Platform.YOUTUBE ? "Shorts today" : "Reels today",21,WHITE,true).setLayoutParams(flex());
         label(row,today.format(DateTimeFormatter.ofPattern("EEE, d MMM")),14,MINT,false);
         space(hero,14);
         LinearLayout values = box(hero,true,0,0);
@@ -138,7 +188,7 @@ public final class MainActivity extends Screen {
         LinearLayout time = box(values,false,0,0);
         label(time,duration(t.time),27,WHITE,true);
         label(time,"Screen time",14,MINT,false);
-        Goals limits = new Goals(stats.prefs);
+        Goals limits = source==null ? new Goals(stats.prefs) : new Goals(stats.prefs,source,today);
         if (limits.count > 0 || limits.minutes > 0) {
             space(hero,12);
             String amount = limits.goal(t.views,t.time);

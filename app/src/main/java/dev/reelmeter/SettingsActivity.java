@@ -121,6 +121,7 @@ public final class SettingsActivity extends Screen {
             .setNegativeButton("Cancel",null).setPositiveButton("Erase", (d,w) -> {
                 MeterService.dashboardOpened();
                 battery.clear();
+                MeterService.clearSignals();
                 stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).apply();
                 MeterService.updateFilter();
                 HomeWidget.refresh(this);

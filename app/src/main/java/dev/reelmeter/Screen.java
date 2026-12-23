@@ -81,7 +81,7 @@ abstract class Screen extends Activity {
             source=Platform.byId(getIntent().getStringExtra("source"));
         stats = new Stats(this);
         battery = new BatteryLog(this);
-        scroll = new ScrollView(this);
+        scroll = this instanceof MainActivity home ? new HomeScroll(home) : new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         page = new LinearLayout(this);
         page.setBackgroundColor(black ? 0xff000000 : dark ? 0xff0d1918 : 0xfff5f5ef);
@@ -210,7 +210,7 @@ abstract class Screen extends Activity {
         label(cell,value,20,INK,true);
     }
 
-    void toggle(LinearLayout parent, String text, String key, boolean fallback) {
+    Switch toggle(LinearLayout parent, String text, String key, boolean fallback) {
         Switch toggle = new Switch(this);
         toggle.setMinHeight(dp(50));
         toggle.setText(text);
@@ -224,16 +224,18 @@ abstract class Screen extends Activity {
             if (key.startsWith("track_")) {
                 MeterService.updateFilter();
                 HomeWidget.refresh(this);
+                if (this instanceof MainActivity) refresh();
             }
             if ("dark".equals(key) || "black".equals(key) || "dynamic".equals(key)) recreate();
         });
         parent.addView(toggle,FILL,WRAP);
+        return toggle;
     }
 
     String historyCsv(History source) { return source.csv(); }
-    String exportName() { return "reel-meter-history.csv"; }
+    String exportName() { return filePrefix()+"history.csv"; }
     String exportFields() {
-        return "The CSV contains every recorded date, view count, screen time, session count, longest session and averages. It reveals viewing habits.";
+        return (source==null ? "" : source.label+" · ")+"The CSV contains every recorded date, view count, screen time, session count, longest session and averages. It reveals viewing habits.";
     }
 
     void export(int kind) {
