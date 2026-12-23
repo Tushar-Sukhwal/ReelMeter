@@ -92,6 +92,19 @@ final class History {
         return result;
     }
 
+    Iterable<LocalDate> dates() { return days.navigableKeySet(); }
+    Patterns details(LocalDate day) { return patterns.get(day); }
+
+    History slice(LocalDate start, LocalDate end) {
+        return new History(this,start,end);
+    }
+
+    private History(History source, LocalDate start, LocalDate end) {
+        days.putAll(source.days.subMap(start,true,end,true));
+        patterns.putAll(source.patterns.subMap(start,true,end,true));
+        all = sum(days);
+    }
+
     Totals[] weekdays() {
         Totals[] result = new Totals[7];
         java.util.Arrays.fill(result,EMPTY);
@@ -122,12 +135,30 @@ final class History {
         return Math.min(4,(int)Math.ceil(4.0*value/max));
     }
 
-    String csv() {
+    String csv() { return export(false); }
+    String detailedCsv() { return export(true); }
+
+    private String export(boolean detailed) {
         StringBuilder out = new StringBuilder("date,reels,screen_time_ms,sessions,longest_session_ms,"
-                + "avg_reel_ms,avg_session_ms\r\n");
-        days.forEach((date,t) -> out.append(date).append(',').append(t.views).append(',')
-                .append(t.time).append(',').append(t.sessions).append(',').append(t.longest)
-                .append(',').append(t.perReel()).append(',').append(t.perSession()).append("\r\n"));
+                + "avg_reel_ms,avg_session_ms");
+        if (detailed) {
+            for (int h=0;h<24;h++) out.append(",reels_hour_").append(h);
+            for (int h=0;h<24;h++) out.append(",ms_hour_").append(h);
+            out.append(",swipes,quick_skips,total_wait_ms");
+        }
+        out.append("\r\n");
+        days.forEach((date,t) -> {
+            out.append(date).append(',').append(t.views).append(',')
+                    .append(t.time).append(',').append(t.sessions).append(',').append(t.longest)
+                    .append(',').append(t.perReel()).append(',').append(t.perSession());
+            if (detailed) {
+                Patterns data = patterns.get(date);
+                if (data == null) {
+                    for (int i=0;i<51;i++) out.append(',');
+                } else out.append(',').append(data.encode());
+            }
+            out.append("\r\n");
+        });
         return out.toString();
     }
 }

@@ -107,7 +107,7 @@ final class Badge {
     static String text(int mode, Goals goals, long views, long ms, long sessionViews, long sessionMs) {
         switch (mode) {
             case 1: return Long.toString(views);
-            case 2: return views + " Reels · " + ms/60000 + "m";
+            case 2: return views + (views==1 ? " Reel · " : " Reels · ") + ms/60000 + "m";
             case 3: return sessionViews + " this session · " + sessionMs/60000 + "m";
             case 4: return goals.goal(views,ms);
             default: return views + (views == 1 ? " Reel today" : " Reels today");

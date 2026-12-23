@@ -7,6 +7,22 @@ import android.provider.Settings;
 import android.widget.LinearLayout;
 
 public final class SettingsActivity extends Screen {
+    private final LocalFiles files = new LocalFiles(this);
+
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if ((request==LocalFiles.SAVE || request==LocalFiles.LOAD) && result==RESULT_OK && data!=null)
+            files.handle(request,data.getData());
+    }
+
+    private void pin(boolean week) {
+        android.appwidget.AppWidgetManager manager = getSystemService(android.appwidget.AppWidgetManager.class);
+        if (manager.isRequestPinAppWidgetSupported() &&
+                manager.requestPinAppWidget(HomeWidget.provider(this,week),null,null)) return;
+        android.widget.Toast.makeText(this,"Hold the home screen, then choose Widgets and Reel Meter.",
+                android.widget.Toast.LENGTH_LONG).show();
+    }
+
     @Override void render() {
         LinearLayout header = box(page,true,0,0);
         icon(header,R.drawable.back,"Back",this::finish);
@@ -28,6 +44,12 @@ public final class SettingsActivity extends Screen {
             refresh();
         });
 
+        LinearLayout launcher = card();
+        title(launcher,"Android home screen");
+        label(launcher,"Widgets show saved totals to anyone who can see your home screen. Tap a widget to open Reel Meter.",14,MUTED,false);
+        button(launcher,"Add Today widget",MINT,GREEN,() -> pin(false));
+        button(launcher,"Add 7 days widget",MINT,GREEN,() -> pin(true));
+
         LinearLayout options = card();
         title(options,"While using Instagram");
 
@@ -36,8 +58,12 @@ public final class SettingsActivity extends Screen {
 
         LinearLayout data = card();
         title(data,"Your data");
-        label(data,"Files stay private until you export them. Deleting data here leaves exported copies in place.",14,MUTED,false);
+        label(data,"Deleting data here leaves exported files and manual backups in place.",14,MUTED,false);
         button(data,"Export viewing history (.csv)",GREEN,WHITE,() -> export(HISTORY));
+        button(data,"Custom range & detailed CSV",MINT,GREEN,() ->
+                startActivity(new Intent(this,RangeActivity.class)));
+        button(data,"Save local backup",SOFT,GREEN,() -> files.choose(LocalFiles.SAVE));
+        button(data,"Restore local backup",SOFT,GREEN,() -> files.choose(LocalFiles.LOAD));
         if (battery.size() > 0) {
             button(data,"Export battery log (.csv)",MINT,GREEN,() -> export(BATTERY));
             button(data,"Clear battery log",SOFT,GREEN,() ->
@@ -56,6 +82,7 @@ public final class SettingsActivity extends Screen {
                 MeterService.dashboardOpened();
                 battery.clear();
                 stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).apply();
+                HomeWidget.refresh(this);
                 if (dark) recreate(); else refresh();
             }).show());
 

@@ -84,6 +84,7 @@ public final class MainActivity extends Screen {
         row.addView(logo,dp(34),dp(34));
         space(row,10);
         label(row,"Reel Meter",23,INK,true).setLayoutParams(flex());
+        icon(row,R.drawable.calendar,"Custom date range",() -> startActivity(new Intent(this,RangeActivity.class)));
         icon(row,R.drawable.download,"Export viewing history",() -> export(HISTORY));
         icon(row,R.drawable.settings,"Settings",this::openSettings);
         if (enabled && !Widget.TODAY.visible(stats.prefs)) tracking(box(page,true,0,0),false);
@@ -108,6 +109,7 @@ public final class MainActivity extends Screen {
         action(control,dark ? 0xff26564e : MINT,22,() -> {
             MeterService.dashboardOpened();
             stats.prefs.edit().putBoolean(Stats.PAUSED,!paused).apply();
+            HomeWidget.refresh(this);
             refresh();
         });
     }
@@ -209,11 +211,6 @@ public final class MainActivity extends Screen {
             label(row,m == Metric.TIME ? duration(totals.time) : number(totals.value(m)),18,GREEN,true);
             action(row,SOFT,12,() -> details(day));
         }
-    }
-
-    int preference(String key, int size) {
-        int value = stats.prefs.getInt(key,0);
-        return value >= 0 && value < size ? value : 0;
     }
 
     void details(LocalDate day) { details(date(day),history.day(day)); }

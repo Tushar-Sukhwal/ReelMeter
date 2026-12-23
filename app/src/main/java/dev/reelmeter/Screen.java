@@ -85,6 +85,11 @@ abstract class Screen extends Activity {
         render();
     }
 
+    int preference(String key, int size) {
+        int value = stats.prefs.getInt(key,0);
+        return value >= 0 && value < size ? value : 0;
+    }
+
     abstract void render();
 
     int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -197,13 +202,19 @@ abstract class Screen extends Activity {
         parent.addView(toggle,FILL,WRAP);
     }
 
+    String historyCsv(History source) { return source.csv(); }
+    String exportName() { return "reel-meter-history.csv"; }
+    String exportFields() {
+        return "The CSV contains every recorded date, Reel count, screen time, session count, longest session and averages. It reveals viewing habits.";
+    }
+
     void export(int kind) {
         boolean usage = kind == HISTORY;
         if (usage && history.all.days == 0) {
             Toast.makeText(this,"No recorded days to export yet",Toast.LENGTH_SHORT).show();
             return;
         }
-        String fields = usage ? "The CSV contains every recorded date, Reel count, screen time, session count, longest session and averages. It reveals viewing habits."
+        String fields = usage ? exportFields()
                 : "The CSV includes interval lengths, phone charge, charging status, CPU time, screen checks, scroll events and badge status.";
         new AlertDialog.Builder(this)
             .setTitle(usage ? "Export viewing history?" : "Export battery log?")
@@ -212,7 +223,7 @@ abstract class Screen extends Activity {
                 Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
                     .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-                    .putExtra(Intent.EXTRA_TITLE,usage ? "reel-meter-history.csv" : "reel-meter-battery.csv");
+                    .putExtra(Intent.EXTRA_TITLE,usage ? exportName() : "reel-meter-battery.csv");
                 try {
                     startActivityForResult(save,kind);
                 } catch (android.content.ActivityNotFoundException e) {
@@ -227,7 +238,7 @@ abstract class Screen extends Activity {
                 data == null || data.getData() == null) return;
         android.net.Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) return;
-        String text = request == HISTORY ? new History(stats.prefs.getAll()).csv() : battery.csv();
+        String text = request == HISTORY ? historyCsv(new History(stats.prefs.getAll())) : battery.csv();
         new Thread(() -> {
             try (OutputStream out = getContentResolver().openOutputStream(uri,"wt")) {
                 if (out == null) throw new IOException();

@@ -1,4 +1,9 @@
 <resources>
+    <string name="widget_title">Reel Meter</string>
+    <string name="widget_empty">Reels</string>
+    <string name="widget_open">Tap to open</string>
+    <string name="widget_day">Reel Meter · Today</string>
+    <string name="widget_week">Reel Meter · 7 days</string>
     <string name="disclosure">Reel Meter checks Instagram screen elements and scrolls to estimate Reel views and time. Daily totals, hourly activity, swipe summaries and battery diagnostics stay on this device unless you export them. No screenshots or uploads.</string>
     <style name="Theme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F5EF</item>

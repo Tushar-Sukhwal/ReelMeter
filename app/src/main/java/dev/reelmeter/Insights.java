@@ -10,17 +10,25 @@ import java.util.Locale;
 import static dev.reelmeter.Screen.*;
 
 final class Insights {
-    private final MainActivity ui;
+    private final Screen ui;
+    private final LocalDate fromDate;
     private final History history;
     private final LocalDate today;
 
-    Insights(MainActivity ui) {
+    Insights(MainActivity ui) { this(ui,null,ui.today); }
+
+    Insights(Screen ui, LocalDate from, LocalDate to) {
+        fromDate = from;
         this.ui = ui;
         history = ui.history;
-        today = ui.today;
+        today = to;
     }
 
     private Patterns range(LinearLayout panel, String key, Runnable redraw) {
+        if (fromDate != null) {
+            ui.space(panel,12);
+            return history.patterns(fromDate,today);
+        }
         int selected = ui.preference(key,4);
         Charts.tabs(ui,panel,new String[]{"Today","7 days","30 days","All time"},selected,i -> {
             ui.stats.prefs.edit().putInt(key,i).apply();
@@ -35,7 +43,7 @@ final class Insights {
     private String hour(int index) { return String.format(Locale.getDefault(),"%02d:00",index); }
 
     private String hourText(Patterns p, int i) {
-        return hour(i)+"  ·  "+ui.number(p.views(i))+" Reels  ·  "+ui.duration(p.time(i));
+        return hour(i)+"  ·  "+ui.number(p.views(i))+(p.views(i)==1 ? " Reel  ·  " : " Reels  ·  ")+ui.duration(p.time(i));
     }
 
     void hours(LinearLayout panel) {

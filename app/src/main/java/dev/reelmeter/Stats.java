@@ -6,9 +6,11 @@ import java.time.LocalDate;
 
 final class Stats implements Counter.Sink {
     final SharedPreferences prefs;
+    private final Context app;
     static final String PAUSED = "paused";
     static final String OVERLAY = "overlay", LOG = "log";
     Stats(Context context) {
+        app = context.getApplicationContext();
         prefs = context.getSharedPreferences("daily", Context.MODE_PRIVATE);
     }
 
@@ -30,5 +32,6 @@ final class Stats implements Counter.Sink {
             edit.putString(day+Patterns.KEY,existing.encode());
         }
         edit.apply();
+        HomeWidget.refresh(app);
     }
 }

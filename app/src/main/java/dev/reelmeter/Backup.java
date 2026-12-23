@@ -1,0 +1,159 @@
+package dev.reelmeter;
+
+import android.content.SharedPreferences;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.zip.CRC32;
+
+/**
+ * Versioned offline file. CRC catches accidental damage. Files are not encrypted.
+ * Explicitly allow only supported settings and bounded aggregate measurements.
+ */
+final class Backup {
+    private static final int MAGIC = 0x524d4201, MAX_BYTES = 12*1024*1024;
+    private static final Map<String,Integer> OPTIONS = new HashMap<>();
+    static {
+        // -1 denotes a boolean and -2 denotes a fraction. Other values are inclusive maxima.
+        for (Widget widget : Widget.values()) OPTIONS.put(widget.key(),-1);
+        for (String key : new String[]{Badge.LOCK,Badge.ONLY,Badge.SNAP,Stats.OVERLAY,"dark","vibrate"})
+            OPTIONS.put(key,-1);
+        for (String key : new String[]{"badgeX","badgeY"}) OPTIONS.put(key,-2);
+        for (String key : new String[]{"weekdayMetric","calendarMetric","trendMetric","trendPeriod"})
+            OPTIONS.put(key,2);
+        for (String key : new String[]{Badge.COLOR,Badge.SIZE,Badge.ALPHA,
+                "sessionPeriod","swipeRange","hourRange"}) OPTIONS.put(key,3);
+        OPTIONS.put(Badge.MODE,4);
+        OPTIONS.put(Goals.COUNT,99999);
+        OPTIONS.put(Goals.MINUTES,1440);
+        OPTIONS.put(Goals.BREAK,1440);
+    }
+
+    private final Map<String,Object> validated = new HashMap<>();
+    final int days;
+
+    static byte[] create(Map<String,?> prefs) throws IOException {
+        History history = new History(prefs);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeInt(MAGIC);
+        out.writeInt(history.all.days);
+        for (LocalDate day : history.dates()) {
+            History.Totals t = history.day(day);
+            out.writeLong(day.toEpochDay());
+            out.writeLong(t.views);
+            out.writeLong(t.time);
+            out.writeLong(t.sessions);
+            out.writeLong(t.longest);
+            Patterns p = history.details(day);
+            out.writeUTF(p == null ? "" : p.encode());
+        }
+        for (String key : OPTIONS.keySet()) {
+            if (prefs.containsKey(key)) {
+                out.writeUTF(key);
+                out.writeUTF(String.valueOf(prefs.get(key)));
+            }
+        }
+        out.writeUTF("");
+        out.writeLong(checksum(bytes.toByteArray(),bytes.size()));
+        byte[] result = bytes.toByteArray();
+        // Refuse to write a backup we cannot load.
+        new Backup(result);
+        return result;
+    }
+
+    static Backup read(InputStream input) throws IOException {
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; (n=input.read(buffer))!=-1;) {
+            check(n>0 && data.size()+n<=MAX_BYTES);
+            data.write(buffer,0,n);
+        }
+        return new Backup(data.toByteArray());
+    }
+
+    private static long checksum(byte[] bytes,int length) {
+        CRC32 crc = new CRC32();
+        crc.update(bytes,0,length);
+        return crc.getValue();
+    }
+
+    private static void check(boolean valid) throws IOException {
+        if (!valid) throw new IOException("Invalid Reel Meter backup");
+    }
+
+    private Backup(byte[] bytes) throws IOException {
+        check(bytes.length>=18 && bytes.length<=MAX_BYTES);
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
+        check(in.readInt()==MAGIC);
+        days = in.readInt();
+        check(days>=0 && days<=20000);
+        long last = Long.MIN_VALUE;
+        for (int i=0; i<days; i++) {
+            long epoch = in.readLong();
+            check(epoch>=0 && epoch<100000 && epoch>last);
+            last = epoch;
+            String day = LocalDate.ofEpochDay(epoch).toString();
+            long views = in.readLong(), time = in.readLong(), sessions = in.readLong(), longest = in.readLong();
+            check(views>0 && views<=100_000_000L && sessions>0 && sessions<=views &&
+                    time>=0 && time<=172800000 && longest>=0 && longest<=time);
+            validated.put(day+"views",views);
+            validated.put(day+"time",time);
+            validated.put(day+"sessions",sessions);
+            validated.put(day+"longest",longest);
+            String details = in.readUTF();
+            if (!details.isEmpty()) {
+                check(details.length()<=600);
+                Patterns p = Patterns.decode(details);
+                long hourlyViews = 0, hourlyTime = 0;
+                for (int h=0;h<24;h++) {
+                    hourlyViews += p.views(h);
+                    hourlyTime += p.time(h);
+                }
+                check(hourlyViews<=views && hourlyTime<=time);
+                validated.put(day+Patterns.KEY,p.encode());
+            }
+        }
+        while (true) {
+            String key = in.readUTF();
+            if (key.isEmpty()) break;
+            check(OPTIONS.containsKey(key) && !validated.containsKey(key));
+            String text = in.readUTF();
+            int max = OPTIONS.get(key);
+            if (max==-1) {
+                check(text.equals("true") || text.equals("false"));
+                validated.put(key,Boolean.parseBoolean(text));
+            } else if (max==-2) {
+                float v = Float.parseFloat(text);
+                check(v>=0 && v<=1);
+                validated.put(key,v);
+            } else {
+                int v = Integer.parseInt(text);
+                check(v>=0 && v<=max);
+                validated.put(key,v);
+            }
+        }
+        check(in.available()==8 && in.readLong()==checksum(bytes,bytes.length-8));
+    }
+
+    void replace(SharedPreferences prefs) {
+        // One preferences transaction. Never import the tracking or diagnostic opt-in state.
+        SharedPreferences.Editor edit = prefs.edit().clear()
+                .putBoolean(Stats.PAUSED,prefs.getBoolean(Stats.PAUSED,false))
+                .putBoolean(Stats.LOG,prefs.getBoolean(Stats.LOG,true));
+        validated.forEach((key,value) -> {
+            if (value instanceof Long n) edit.putLong(key,n);
+            else if (value instanceof Float f) edit.putFloat(key,f);
+            else if (value instanceof Integer i) edit.putInt(key,i);
+            else if (value instanceof Boolean b) edit.putBoolean(key,b);
+            else edit.putString(key,(String)value);
+        });
+        edit.apply();
+    }
+}

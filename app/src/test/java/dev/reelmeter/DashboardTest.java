@@ -230,4 +230,109 @@ public class DashboardTest {
             assertEquals(3,app.history.all.views);
         }
     }
+    @Test public void widgetsAndDateRange() throws Exception {
+        try (var controller = Robolectric.buildActivity(RangeActivity.class).setup()) {
+            RangeActivity app = controller.get();
+            for (int i=0; i<40; i++)
+                app.stats.add(app.today.minusDays(i),(9+i)*11000L,9+i,2,(9+i)*8000L);
+            Patterns p = new Patterns();
+            p.observe(18*3600000+2500,2000,true,2000);
+            app.stats.save(app.today,0,0,0,0,p);
+            app.refresh();
+            assertEquals(30,app.history.all.days);
+            String[] csv = app.historyCsv(new History(app.stats.prefs.getAll())).split("\r\n");
+            assertEquals(31,csv.length);
+            assertTrue(csv[1].startsWith(app.today.minusDays(29).toString()));
+            assertTrue(csv[30].endsWith(",1,1,2000"));
+            for (String line : csv) assertEquals(58,line.split(",",-1).length);
+            render(app,390,"range");
+            preview(app.page,390,"range-top",0,app.page.getChildAt(2).getBottom()+app.dp(14),2);
+            find(app.page,"Older days").performClick();
+            assertNotNull(find(app.page,"Newer days"));
+            find(app.page,"Export this range (.csv)").performClick();
+            ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            Intent picker = shadowOf(app).getNextStartedActivity();
+            assertTrue(picker.getStringExtra(Intent.EXTRA_TITLE).contains(app.today.toString()));
+
+            ((View)find(app.page,"From").getParent()).performClick();
+            android.app.DatePickerDialog dialog = (android.app.DatePickerDialog)ShadowAlertDialog.getLatestAlertDialog();
+            LocalDate selected = app.today.minusDays(3);
+            dialog.updateDate(selected.getYear(),selected.getMonthValue()-1,selected.getDayOfMonth());
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertEquals(4,app.history.all.days);
+            assertEquals(5,app.historyCsv(new History(app.stats.prefs.getAll())).lines().count());
+            app.page.removeAllViews();
+            app.label(app.page,"Android home screen widgets",21,Screen.INK,true);
+            for (boolean week : new boolean[]{false,true}) {
+                View widget = HomeWidget.content(app,week,app.today).apply(app,app.page);
+                assertNotNull(find(widget,week ? "84 Reels" : "9 Reels"));
+                app.space(app.page,14);
+                app.page.addView(widget,app.dp(220),app.dp(112));
+            }
+            render(app,390,"launcher");
+            preview(app.page,390,"widgets",0,app.page.getHeight(),2);
+        }
+    }
+
+    @Test public void dragSnapAndLock() {
+        var controller = Robolectric.buildService(MeterService.class).create();
+        MeterService service = controller.get();
+        var prefs = new Stats(service).prefs;
+        Badge badge = new Badge(service,prefs);
+        Goals goals = new Goals(prefs);
+        badge.show(goals,1,5000,1,5000);
+        TextView label = ReflectionHelpers.getField(badge,"label");
+        var layout = (android.view.WindowManager.LayoutParams)label.getLayoutParams();
+        assertNotNull(layout);
+        label.dispatchTouchEvent(android.view.MotionEvent.obtain(0,0,0,10,10,0));
+        assertTrue(label.performLongClick());
+        label.dispatchTouchEvent(android.view.MotionEvent.obtain(0,520,2,740,500,0));
+        label.dispatchTouchEvent(android.view.MotionEvent.obtain(0,550,1,740,500,0));
+        assertEquals(1f,prefs.getFloat("badgeX",-1),0);
+        assertTrue(prefs.getFloat("badgeY",-1)>.1f);
+        int savedY = layout.y;
+        badge.hide();
+        prefs.edit().putBoolean(Badge.LOCK,true).apply();
+        badge.show(goals,1,5000,1,5000);
+        assertEquals(savedY,layout.y);
+        assertTrue((layout.flags & android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)!=0);
+        badge.hide();
+        controller.destroy();
+    }
+
+    @Test public void localBackupRoundTripAndRejectCorruption() throws Exception {
+        try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity app = controller.get();
+            Patterns p = new Patterns();
+            p.observe(43200000,0,true,-1);
+            app.stats.save(app.today,3000,2,1,3000,p);
+            app.stats.add(app.today.minusDays(1),10000,3,1,10000);
+            app.stats.prefs.edit().putInt(Goals.COUNT,44).putBoolean(Badge.LOCK,true)
+                    .putFloat("badgeX",0.7f).putString("unrelated","never export").apply();
+            byte[] bytes = Backup.create(app.stats.prefs.getAll());
+            assertFalse(new String(bytes,java.nio.charset.StandardCharsets.UTF_8).contains("never export"));
+            Backup file = Backup.read(new java.io.ByteArrayInputStream(bytes));
+            app.stats.prefs.edit().clear().putBoolean(Stats.PAUSED,true).putBoolean(Stats.LOG,false).apply();
+            file.replace(app.stats.prefs);
+            app.refresh();
+            assertTrue(app.stats.prefs.getBoolean(Stats.PAUSED,false));
+            assertFalse(app.stats.prefs.getBoolean(Stats.LOG,true));
+            assertTrue(app.stats.prefs.getBoolean(Badge.LOCK,false));
+            assertEquals(44,app.stats.prefs.getInt(Goals.COUNT,0));
+            assertEquals(.7f,app.stats.prefs.getFloat("badgeX",0),.0001);
+            assertEquals(5,app.history.all.views);
+            assertEquals(1,app.history.details(app.today).views(12));
+            assertNull(app.history.details(app.today.minusDays(1)));
+            assertThrows(java.io.IOException.class,() ->
+                    Backup.read(new java.io.ByteArrayInputStream(bytes,0,bytes.length-1)));
+            bytes[bytes.length-1] ^= 1;
+            assertThrows(java.io.IOException.class,() -> Backup.read(new java.io.ByteArrayInputStream(bytes)));
+            assertEquals(2,app.stats.get(app.today,"views"));
+            render(app,390,"backup");
+            preview(app.page,390,"data",app.page.getChildAt(2).getBottom(),
+                    app.page.getChildAt(5).getBottom()+app.dp(14),2);
+        }
+    }
 }

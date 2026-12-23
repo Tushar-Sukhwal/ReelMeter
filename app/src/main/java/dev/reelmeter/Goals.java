@@ -20,7 +20,7 @@ final class Goals {
     String goal(long views, long ms) {
         if (minutes > 0 && (count == 0 || (double)ms/(minutes*60000L) > (double)views/count))
             return ms/60000 + " / " + minutes + " min";
-        return count > 0 ? views + " / " + count + " Reels" : views + " Reels today";
+        return count > 0 ? views + " / " + count + " Reels" : views + (views==1 ? " Reel today" : " Reels today");
     }
 
     // Persist only the latest day and thresholds already announced.

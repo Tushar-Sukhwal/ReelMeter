@@ -2,33 +2,27 @@
 
 Personal Android 8.0+ app for estimating Instagram Reels use. It starts collecting after you enable the service. It cannot recover earlier activity.
 
-## Counter and reminders in 1.3
+## Try it
 
-- Hold and drag the badge in Instagram. Its position is saved. In **Settings → Floating counter & limits**, switch off edge snapping for free placement or lock it to let taps pass through. The unlocked badge intercepts touches in its own area. By default it hides outside Reels.
-- Choose a minimal count, daily count, count with time, session summary or goal. Adjust size, colour and opacity. Enable dark mode in Settings.
-- Set optional daily count and time limits or repeating session breaks. The badge turns orange at 80% and red at 100%. Reminders never block scrolling. Optional vibration uses Android's VIBRATE permission.
+Install the [latest signed APK](https://github.com/Tushar-Sukhwal/ReelMeter/releases/latest) on your phone. See the [changelog](CHANGELOG.md) for upgrade notes. Open Reel Meter, choose **Open Accessibility settings**, select **Reel Meter** and enable it. Android grants broad screen-reading access to accessibility services. Only enable this if you are comfortable with that access. Disable it in the same settings to revoke access.
 
-Install over the previous signed release. Tested with simulated Android data. Instagram gestures and vibration still need validation on a phone.
+Open Instagram and watch three full-screen Reels for about five seconds each. Return to the dashboard. Expect roughly three views, 15 seconds, and one session. Tap a bar to inspect a day. Check that time stops when you lock the screen or switch apps, and that browsing the home feed does not add views. Pause and erase can be tested separately. Erase also pauses collection.
 
-<p>
-  <img src="docs/v1.3/counter.png" width="30%" alt="counter with sample data"/>
-  <img src="docs/v1.3/dark-top.png" width="30%" alt="dark-top with sample data"/>
-</p>
+## What's new in 1.5
 
-## What's new in 1.4
+- Tap the calendar icon to pick an inclusive date range. Compare daily totals, hourly activity and swipe habits. Export the selected days with hourly and swipe columns. Missing historical detail stays blank.
+- Add Today and 7 days widgets from **Settings → Android home screen** or your launcher's widget picker. Widgets show saved totals to anyone who can see the home screen. Tap a widget to open Reel Meter.
+- In **Settings → Your data**, save a local .rmb backup of history, display preferences and limits. Restore checks the file and asks before replacing those records. Your battery log, logging choice and tracking pause state remain unchanged.
 
-- Tap an hour in the activity heatmap to see local screen time and Reel arrivals. Choose today, 7 days, 30 days or all recorded history.
-- Compare quick skips (under 3 seconds) with longer views and see the average time before a swipe. This includes revisits and excludes the final Reel when you exit.
-- Compare the last 7 days with the preceding 7, check your longest session and see a yearly projection. The projection uses up to 30 completed calendar days since the first record and counts missing days as zero.
-
-Only aggregate counts and durations are saved on your device. Hourly and swipe details start after this update. Older daily totals are preserved. Verified with simulated events and synthetic history.
+Install directly over an earlier signed release. Backups and CSVs are unencrypted. Choose a private local folder and keep these files out of synced storage. Tested with simulated Android events, widgets and files. Live Instagram and device-specific launcher behaviour remain unverified.
 
 <p>
-  <img src="docs/v1.4/hourly.png" width="30%" alt="hourly with sample data"/>
-  <img src="docs/v1.4/comparison.png" width="30%" alt="comparison with sample data"/>
+  <img src="docs/v1.5/range-top.png" width="30%" alt="range-top with sample data"/>
+  <img src="docs/v1.5/widgets.png" width="30%" alt="widgets with sample data"/>
+  <img src="docs/v1.5/data.png" width="30%" alt="data with sample data"/>
 </p>
 
-## Dashboard
+## Summary dashboard
 
 These Android UI previews use synthetic data.
 
@@ -44,17 +38,39 @@ These Android UI previews use synthetic data.
 - **Session details** includes average session length, longest session and Reels per minute. **By weekday** sums all recorded dates for each weekday. **Busiest days** uses the latest date in a tie.
 - Choose **Settings → Dashboard widgets** to hide cards. Your choices and chart filters persist locally. Hiding a card does not pause tracking or remove its data.
 
+## Counter and reminders
+
+- Hold and drag the badge in Instagram. Its position is saved. In **Settings → Floating counter & limits**, switch off edge snapping for free placement or lock it to let taps pass through. The unlocked badge intercepts touches in its own area. By default it hides outside Reels.
+- Choose a minimal count, daily count, count with time, session summary or goal. Adjust size, colour and opacity. Enable dark mode in Settings.
+- Set optional daily count and time limits or repeating session breaks. The badge turns orange at 80% and red at 100%. Reminders never block scrolling. Optional vibration uses Android's VIBRATE permission.
+
+Install over the previous signed release. Tested with simulated Android data. Instagram gestures and vibration still need validation on a phone.
+
+<p>
+  <img src="docs/v1.3/counter.png" width="30%" alt="counter with sample data"/>
+  <img src="docs/v1.3/dark-top.png" width="30%" alt="dark-top with sample data"/>
+</p>
+
+## Hourly activity and comparisons
+
+- Tap an hour in the activity heatmap to see local screen time and Reel arrivals. Choose today, 7 days, 30 days or all recorded history.
+- Compare quick skips (under 3 seconds) with longer views and see the average time before a swipe. This includes revisits and excludes the final Reel when you exit.
+- Compare the last 7 days with the preceding 7, check your longest session and see a yearly projection. The projection uses up to 30 completed calendar days since the first record and counts missing days as zero.
+
+Only aggregate counts and durations are saved on your device. Hourly and swipe details start after this update. Older daily totals are preserved. Verified with simulated events and synthetic history.
+
+<p>
+  <img src="docs/v1.4/hourly.png" width="30%" alt="hourly with sample data"/>
+  <img src="docs/v1.4/comparison.png" width="30%" alt="comparison with sample data"/>
+</p>
+
 ## Export viewing history
 
-Tap the download icon on Home or choose **Settings → Your data → Export viewing history (.csv)**. Choose a local destination. The CSV contains one row per active day in ascending date order. Fields include the local date, Reel count, screen time, sessions, longest session, average time per Reel and average session length. Durations use whole milliseconds. The averages divide total time by total views or sessions.
+Tap the download icon on Home or choose **Settings → Your data → Export viewing history (.csv)**. Choose a local destination. The standard CSV contains one row per active day in ascending date order. Fields include the local date, Reel count, screen time, sessions, longest session, average time per Reel and average session length. Durations use whole milliseconds. The averages divide total time by total views or sessions.
 
 This file reveals dates and viewing habits. It contains no battery measurements, Instagram content or account identifiers. It never uploads automatically from Reel Meter. Synced folders may send your copy elsewhere. Deleting history inside the app does not remove exported copies.
 
-## Try it
-
-Install the [latest signed APK](https://github.com/Tushar-Sukhwal/ReelMeter/releases/latest) on your phone. See the [changelog](CHANGELOG.md) for upgrade notes. Open Reel Meter, choose **Open Accessibility settings**, select **Reel Meter** and enable it. Android grants broad screen-reading access to accessibility services. Only enable this if you are comfortable with that access. Disable it in the same settings to revoke access.
-
-Open Instagram and watch three full-screen Reels for about five seconds each. Return to the dashboard. Expect roughly three views, 15 seconds, and one session. Tap a bar to inspect a day. Check that time stops when you lock the screen or switch apps, and that browsing the home feed does not add views. Pause and erase can be tested separately. Erase also pauses collection.
+The custom range CSV adds 24 local hourly counts, 24 hourly durations in milliseconds, swipe count, quick skips and total milliseconds before swipes. A standard CSV cannot be used for restore. The backup uses a versioned binary format with a corruption check. Restore replaces history and preferences instead of merging. Save your current backup before restoring an older one.
 
 ## What is measured
 
@@ -80,7 +96,7 @@ The log cannot isolate the app’s energy use. It omits wall-clock timestamps, d
 
 ## Data and build
 
-App-private SharedPreferences hold hourly and swipe summaries and each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV export writes outside app-private storage. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
+App-private SharedPreferences hold hourly and swipe summaries and each local date's view count, milliseconds, session count and longest session, plus settings and a separate battery log. Totals remain until erased or uninstalled. No internet permission, analytics libraries or cloud backup. Only explicit CSV exports and manual backups write user files outside app-private storage. Home screen widgets display your saved totals if you add them. Android device transfer rules exclude preferences. The debug build uses a different signing key from GitHub releases.
 
 Use JDK 17 or 21 and an Android SDK with platform 35 and build tools 35.0.0. Set ANDROID_HOME or configure the SDK in Android Studio. Gradle downloads build tools and plugins on first build. The app itself works offline.
 

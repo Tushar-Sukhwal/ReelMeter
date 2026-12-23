@@ -1,5 +1,13 @@
 # Reel Meter changelog
 
+## [1.5](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.5)
+
+- Tap the calendar icon to pick an inclusive date range. Compare daily totals, hourly activity and swipe habits. Export the selected days with hourly and swipe columns. Missing historical detail stays blank.
+- Add Today and 7 days widgets from **Settings → Android home screen** or your launcher's widget picker. Widgets show saved totals to anyone who can see the home screen. Tap a widget to open Reel Meter.
+- In **Settings → Your data**, save a local .rmb backup of history, display preferences and limits. Restore checks the file and asks before replacing those records. Your battery log, logging choice and tracking pause state remain unchanged.
+
+Install directly over an earlier signed release. Backups and CSVs are unencrypted. Choose a private local folder and keep these files out of synced storage. Tested with simulated Android events, widgets and files. Live Instagram and device-specific launcher behaviour remain unverified.
+
 ## [1.4](https://github.com/Tushar-Sukhwal/ReelMeter/releases/tag/v1.4)
 
 - Tap an hour in the activity heatmap to see local screen time and Reel arrivals. Choose today, 7 days, 30 days or all recorded history.

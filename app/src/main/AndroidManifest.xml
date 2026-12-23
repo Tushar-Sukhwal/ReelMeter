@@ -11,6 +11,21 @@
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false"/>
         <activity android:name=".CounterActivity" android:exported="false"/>
+        <receiver android:name=".HomeWidget" android:exported="false"
+            android:label="@string/widget_day">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget"/>
+        </receiver>
+        <receiver android:name=".HomeWidget$Week" android:exported="false"
+            android:label="@string/widget_week">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget"/>
+        </receiver>
+        <activity android:name=".RangeActivity" android:exported="false"/>
         <service android:name=".MeterService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
